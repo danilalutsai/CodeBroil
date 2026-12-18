@@ -1,5 +1,6 @@
+import { execFile } from 'node:child_process'
 import { readFile, stat } from 'node:fs/promises'
-import { isAbsolute, relative, resolve } from 'node:path'
+import { basename, isAbsolute, relative, resolve } from 'node:path'
 import type { Citation, Excerpt } from '@codebroil/shared'
 
 /** Lines shown around the cited ones, so the user sees where they sit. */
@@ -16,13 +17,50 @@ export function projectPath(root: string, file: string): string {
   return rel
 }
 
-/** Throws unless every Topic file exists inside the Project. */
-export async function checkTopicFiles(root: string, files: string[]): Promise<void> {
-  for (const file of files) {
-    const rel = projectPath(root, file)
-    const info = await stat(resolve(root, rel)).catch(() => undefined)
-    if (!info?.isFile()) throw new CitationError(`${file} does not exist; list existing files`)
+/** Files that usually hold secrets. They are never cited, whatever .gitignore says. */
+const SECRET_NAMES = [
+  /^\.env(\..*)?$/,
+  /\.(pem|key|p12|pfx|jks|keystore)$/i,
+  /^id_(rsa|dsa|ecdsa|ed25519)(\.pub)?$/,
+  /^\.(npmrc|netrc|pgpass)$/,
+  /^credentials(\.json)?$/i,
+  /secrets?\.(json|ya?ml|toml)$/i,
+]
+
+export function looksSecret(file: string): boolean {
+  const name = basename(file)
+  return SECRET_NAMES.some((re) => re.test(name))
+}
+
+/** True when git ignores the file. Outside a git repo nothing counts as ignored. */
+function isGitIgnored(root: string, rel: string): Promise<boolean> {
+  return new Promise((done) => {
+    execFile('git', ['check-ignore', '-q', '--', rel], { cwd: root }, (err) => done(!err))
+  })
+}
+
+/**
+ * The Project-relative path of a file CodeBroil may show: inside the Project,
+ * existing, not secret-looking and not gitignored. Throws CitationError otherwise.
+ */
+export async function allowedFile(root: string, file: string): Promise<string> {
+  const rel = projectPath(root, file)
+  if (looksSecret(rel)) {
+    throw new CitationError(`${file} looks like it holds secrets; CodeBroil never shows such files`)
   }
+  const info = await stat(resolve(root, rel)).catch(() => undefined)
+  if (!info?.isFile()) throw new CitationError(`${file} does not exist; use an existing file`)
+  if (await isGitIgnored(root, rel)) {
+    throw new CitationError(`${file} is ignored by git; CodeBroil never shows ignored files`)
+  }
+  return rel
+}
+
+/** Throws unless every Topic file may be shown. Returns the normalised paths. */
+export async function checkTopicFiles(root: string, files: string[]): Promise<string[]> {
+  const out: string[] = []
+  for (const file of files) out.push(await allowedFile(root, file))
+  return out
 }
 
 /**
@@ -30,13 +68,8 @@ export async function checkTopicFiles(root: string, files: string[]): Promise<vo
  * Throws CitationError with an agent-readable message when the citation is wrong.
  */
 export async function readExcerpt(root: string, citation: Citation): Promise<Excerpt> {
-  const rel = projectPath(root, citation.file)
-  let text: string
-  try {
-    text = await readFile(resolve(root, rel), 'utf8')
-  } catch {
-    throw new CitationError(`${citation.file} does not exist; cite an existing file`)
-  }
+  const rel = await allowedFile(root, citation.file)
+  const text = await readFile(resolve(root, rel), 'utf8')
 
   const all = text.split(/\r?\n/)
   if (all.at(-1) === '') all.pop()

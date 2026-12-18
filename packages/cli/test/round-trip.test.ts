@@ -6,6 +6,8 @@ const TOPICS = ['Averages', 'Totals', 'Counting', 'Rounding'].map((name) => ({
   files: ['grading.ts'],
 }))
 
+const TOPIC = 'Averages'
+
 const SOURCE = Array.from({ length: 20 }, (_, i) => `const line${i + 1} = ${i + 1}`).join('\n')
 
 describe('one Question, start to finish', () => {
@@ -24,6 +26,7 @@ describe('one Question, start to finish', () => {
 
   it('shows the Question, returns the Answer to the agent, then shows Feedback', async () => {
     const asked = await h.agent.call('ask_question', {
+      topic: TOPIC,
       question: 'What does line 10 do?',
       citations: [{ file: 'grading.ts', startLine: 10, endLine: 11 }],
     })
@@ -63,6 +66,7 @@ describe('one Question, start to finish', () => {
 
   it('delivers an Answer submitted while the agent is already waiting', async () => {
     await h.agent.call('ask_question', {
+      topic: TOPIC,
       question: 'Why?',
       citations: [{ file: 'grading.ts', startLine: 1, endLine: 1 }],
     })
@@ -74,6 +78,7 @@ describe('one Question, start to finish', () => {
 
   it('keeps the first Answer and rejects a second one', async () => {
     await h.agent.call('ask_question', {
+      topic: TOPIC,
       question: 'Why?',
       citations: [{ file: 'grading.ts', startLine: 1, endLine: 1 }],
     })
@@ -85,6 +90,7 @@ describe('one Question, start to finish', () => {
 
   it('rejects an empty Answer', async () => {
     await h.agent.call('ask_question', {
+      topic: TOPIC,
       question: 'Why?',
       citations: [{ file: 'grading.ts', startLine: 1, endLine: 1 }],
     })
@@ -97,13 +103,18 @@ describe('one Question, start to finish', () => {
     [{ file: 'grading.ts', startLine: 19, endLine: 25 }, 'has 20 lines'],
     [{ file: '../outside.ts', startLine: 1, endLine: 1 }, 'outside the Project'],
   ])('rejects a bad citation %j', async (citation, message) => {
-    const asked = await h.agent.call('ask_question', { question: 'Q?', citations: [citation] })
+    const asked = await h.agent.call('ask_question', {
+      topic: TOPIC,
+      question: 'Q?',
+      citations: [citation],
+    })
     expect(asked.isError).toBe(true)
     expect(asked.text).toContain(message)
   })
 
   it('rejects Feedback before the Question is answered', async () => {
     await h.agent.call('ask_question', {
+      topic: TOPIC,
       question: 'Why?',
       citations: [{ file: 'grading.ts', startLine: 1, endLine: 1 }],
     })
@@ -112,7 +123,11 @@ describe('one Question, start to finish', () => {
   })
 
   it('rejects a new Question while one is still open', async () => {
-    const q = { question: 'Why?', citations: [{ file: 'grading.ts', startLine: 1, endLine: 1 }] }
+    const q = {
+      topic: TOPIC,
+      question: 'Why?',
+      citations: [{ file: 'grading.ts', startLine: 1, endLine: 1 }],
+    }
     await h.agent.call('ask_question', q)
     const second = await h.agent.call('ask_question', q)
     expect(second.isError).toBe(true)

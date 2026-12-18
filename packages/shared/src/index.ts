@@ -63,7 +63,9 @@ export const StartInterviewInput = z.object({
     .optional()
     .describe('4-8 Topics. Omit on the first call to open the page while you read the code.'),
   focus: z.string().min(1).optional().describe('Folder or feature the Interview is limited to'),
-  audience: Audience.optional().describe('Preselect the Audience if the user named one in chat'),
+  audience: Audience.optional().describe(
+    'If the user named who should ask (e.g. "senior dev", "recruiter"), pass it on the very first call so the start screen preselects it',
+  ),
 })
 export type StartInterviewInput = z.infer<typeof StartInterviewInput>
 
@@ -75,6 +77,7 @@ export const Verdict = z.enum(['good', 'partly_right', 'weak'])
 export type Verdict = z.infer<typeof Verdict>
 
 export const AskQuestionInput = z.object({
+  topic: z.string().min(1).describe('Name of the declared Topic this Question belongs to'),
   question: z.string().min(1),
   citations: z.array(Citation).min(1),
 })
@@ -97,6 +100,9 @@ export interface Excerpt {
 
 export interface QuestionView {
   id: string
+  /** 1-based position in the Interview. */
+  number: number
+  topic: string
   text: string
   excerpts: Excerpt[]
 }
