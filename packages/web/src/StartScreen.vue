@@ -10,7 +10,9 @@ import {
 import { ref, watch } from 'vue'
 
 const props = defineProps<{ state: PageState; busy?: boolean }>()
-const emit = defineEmits<{ start: [choice: { audience: Audience; count: QuestionCount }] }>()
+const emit = defineEmits<{ start: [choice: { audience: Audience; count?: QuestionCount }] }>()
+
+const recap = props.state.kind === 'recap'
 
 // Rising technical depth first; Recruiter is a different style, shown apart.
 const DEPTH: Audience[] = ['non_developer', 'junior_dev', 'mid_level_dev', 'senior_dev']
@@ -28,17 +30,21 @@ watch(
 
 function start() {
   if (!audience.value || !props.state.topics) return
-  emit('start', { audience: audience.value, count: count.value })
+  emit(
+    'start',
+    recap ? { audience: audience.value } : { audience: audience.value, count: count.value },
+  )
 }
 </script>
 
 <template>
   <section class="start">
-    <h1>Interview</h1>
+    <h1>{{ recap ? 'Recap' : 'Interview' }}</h1>
+    <p v-if="recap" class="muted">Your agent explains the code Topic by Topic, at the depth you pick.</p>
 
     <div class="start-grid">
       <fieldset>
-        <legend>Who's asking?</legend>
+        <legend>{{ recap ? 'Explain it for' : "Who's asking?" }}</legend>
         <label v-for="a in DEPTH" :key="a" class="choice" :class="{ picked: audience === a }">
           <input v-model="audience" type="radio" name="audience" :value="a" />
           <strong>{{ AUDIENCES[a].label }}</strong>
@@ -53,7 +59,7 @@ function start() {
       </fieldset>
 
       <div>
-        <fieldset>
+        <fieldset v-if="!recap">
           <legend>How many Questions?</legend>
           <div class="counts">
             <label v-for="n in QUESTION_COUNTS" :key="n" class="count" :class="{ picked: count === n }">
@@ -81,7 +87,9 @@ function start() {
         <button type="button" :disabled="!audience || !state.topics || busy" @click="start">
           Start
         </button>
-        <p v-if="!audience" class="muted small">Pick who's asking to start.</p>
+        <p v-if="!audience" class="muted small">
+          {{ recap ? 'Pick who it is for to start.' : "Pick who's asking to start." }}
+        </p>
       </div>
     </div>
   </section>

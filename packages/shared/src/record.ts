@@ -5,6 +5,8 @@ import type {
   Outcome,
   PageState,
   QuestionCount,
+  RecapPart,
+  SessionKind,
   StudyAdvice,
   Topic,
 } from './index.js'
@@ -14,8 +16,17 @@ export const SCHEMA_VERSION = 1
 
 /** One thing that happened in an Interview, in order. The record is a list of these. */
 export type RecordEvent = { at: string } & (
-  | { type: 'setup'; topics?: Topic[]; focus?: string; preselectedAudience?: Audience }
-  | { type: 'started'; audience: Audience; count: QuestionCount }
+  | {
+      type: 'setup'
+      /** Absent for an Interview. */
+      kind?: 'recap'
+      topics?: Topic[]
+      focus?: string
+      preselectedAudience?: Audience
+    }
+  | { type: 'started'; audience: Audience; count?: QuestionCount }
+  /** A Recap: the agent's explanation, one part per Topic. */
+  | { type: 'recap'; parts: RecapPart[] }
   | {
       type: 'question'
       id: string
@@ -48,7 +59,7 @@ export type RecordStatus = 'in_progress' | 'completed' | 'ended_early' | 'abando
 export interface InterviewRecord {
   schemaVersion: number
   id: string
-  kind: 'interview'
+  kind: SessionKind
   status: RecordStatus
   /** git remote (credentials stripped, one form for SSH and HTTPS) or, without one, the folder. */
   project: string
@@ -109,6 +120,7 @@ export interface RecordSummary {
   project: string
   createdAt: string
   status: RecordStatus
+  kind: SessionKind
   audience?: Audience
   count?: QuestionCount
   /** Questions that got an Outcome. */
@@ -122,6 +134,7 @@ export function applyEvent(state: PageState, e: RecordEvent): PageState {
       return {
         ...state,
         status: 'setup',
+        ...(e.kind && { kind: e.kind }),
         ...(e.topics && { topics: e.topics }),
         ...(e.focus && { focus: e.focus }),
         ...(e.preselectedAudience && { preselectedAudience: e.preselectedAudience }),
@@ -129,9 +142,11 @@ export function applyEvent(state: PageState, e: RecordEvent): PageState {
     case 'started':
       return {
         ...state,
-        status: 'waiting_for_question',
-        interview: { audience: e.audience, count: e.count },
+        status: state.kind === 'recap' ? 'waiting_for_recap' : 'waiting_for_question',
+        interview: { audience: e.audience, ...(e.count && { count: e.count }) },
       }
+    case 'recap':
+      return { ...state, status: 'recap', recap: e.parts }
     case 'question': {
       const { answer: _a, feedback: _f, skipped: _s, ...rest } = state
       const { id, number, topic, text, excerpts } = e

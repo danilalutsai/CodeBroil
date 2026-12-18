@@ -8,7 +8,9 @@ import {
   type FeedbackView,
   type NewRecordEvent,
   type PageState,
+  type RecapPart,
   type RecordEvent,
+  type SessionKind,
   type StartChoice,
   type StudyAdvice,
   type Topic,
@@ -32,7 +34,7 @@ export class Session {
    * @param onEvent called after every recorded event, with the event list so far.
    */
   constructor(
-    private readonly rulesFor: (audience: Audience) => string,
+    private readonly rulesFor: (audience: Audience, kind: SessionKind) => string,
     private readonly onEvent: (events: RecordEvent[]) => void = () => {},
   ) {}
 
@@ -53,15 +55,27 @@ export class Session {
    * From the agent: open (or update) the start screen. Topics may come later;
    * they can be re-declared until the user presses Start.
    */
-  setUp(topics: Topic[] | undefined, focus: string | undefined, audience: Audience | undefined) {
+  setUp(
+    kind: SessionKind,
+    topics: Topic[] | undefined,
+    focus: string | undefined,
+    audience: Audience | undefined,
+  ) {
     const { status } = this.state
+    const current = this.kind()
     if (status !== 'idle' && status !== 'setup') {
       throw new SessionError(
-        'An Interview is already running: end or finish the current one before starting another',
+        `${current === 'recap' ? 'A Recap' : 'An Interview'} is already running: end or finish the current one before starting another`,
+      )
+    }
+    if (status === 'setup' && current !== kind) {
+      throw new SessionError(
+        `The start screen is set up for ${current === 'recap' ? 'a Recap: call start_recap' : 'an Interview: call start_interview'}`,
       )
     }
     this.record({
       type: 'setup',
+      ...(kind === 'recap' && { kind }),
       ...(topics && { topics }),
       ...(focus && { focus }),
       ...(audience && { preselectedAudience: audience }),
@@ -72,8 +86,35 @@ export class Session {
   start(choice: StartChoice): void {
     if (this.state.status !== 'setup') throw new SessionError('The Interview has already started')
     if (!this.state.topics) throw new SessionError('The Topics are not ready yet')
-    this.record({ type: 'started', ...choice })
-    this.push({ type: 'started', ...choice, rules: this.rulesFor(choice.audience) })
+    const kind = this.kind()
+    if (kind === 'interview' && !choice.count) throw new SessionError('Pick a Question count')
+    const started = kind === 'recap' ? { audience: choice.audience } : choice
+    this.record({ type: 'started', ...started })
+    this.push({ type: 'started', ...started, rules: this.rulesFor(choice.audience, kind) })
+  }
+
+  kind(): SessionKind {
+    return this.state.kind ?? 'interview'
+  }
+
+  /** From the agent: the Recap, one part per Topic. Sent once. */
+  showRecap(parts: RecapPart[]): void {
+    this.assertRecapOpen()
+    this.record({ type: 'recap', parts })
+  }
+
+  /** Throws unless this is a started Recap still waiting for its parts. */
+  assertRecapOpen(): void {
+    if (this.kind() !== 'recap') {
+      throw new SessionError('This is an Interview, not a Recap: ask Questions with ask_question')
+    }
+    const { status } = this.state
+    if (status === 'idle' || status === 'setup') {
+      throw new SessionError(
+        'The user has not pressed Start yet: call wait_for_answer until it returns a started event',
+      )
+    }
+    if (status === 'recap') throw new SessionError('The Recap was already sent')
   }
 
   /** The declared Topic with this name (case-insensitive), or an error the agent can act on. */
@@ -89,6 +130,9 @@ export class Session {
   }
 
   askQuestion(topic: string, text: string, excerpts: Excerpt[]): string {
+    if (this.kind() === 'recap') {
+      throw new SessionError('This is a Recap, not an Interview: send it with show_recap')
+    }
     const { status } = this.state
     if (status === 'ended') {
       throw new SessionError('The Interview has ended: call finish_interview instead')
@@ -175,6 +219,7 @@ export class Session {
 
   /** From the page: stop now. Questions without an Outcome are not counted. */
   endEarly(): void {
+    if (this.kind() === 'recap') throw new SessionError('A Recap has nothing to end early')
     const { status } = this.state
     if (status === 'idle' || status === 'setup')
       throw new SessionError('The Interview has not started')

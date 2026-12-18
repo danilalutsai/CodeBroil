@@ -68,7 +68,8 @@ onMounted(async () => {
             <button type="button" class="history-row" @click="open(r.ref)">
               <span class="history-when">{{ when(r.createdAt) }}</span>
               <span>{{ r.audience ? AUDIENCES[r.audience].label : 'Not started' }}</span>
-              <span class="muted">{{ r.reached }}<template v-if="r.count"> / {{ r.count }}</template> Questions</span>
+              <span v-if="r.kind === 'recap'" class="muted">Recap</span>
+              <span v-else class="muted">{{ r.reached }}<template v-if="r.count"> / {{ r.count }}</template> Questions</span>
               <span class="status" :data-status="r.status">{{ STATUS[r.status] }}</span>
             </button>
           </li>

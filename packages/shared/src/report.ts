@@ -70,7 +70,7 @@ export function buildReport(state: PageState, abandoned = false): Report | undef
   return {
     ended: abandoned ? 'abandoned' : (state.ended ?? 'ended_early'),
     reached: outcomes.length,
-    planned: state.interview.count,
+    planned: state.interview.count ?? outcomes.length,
     topics,
     studyNext,
     outcomes,

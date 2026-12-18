@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  AUDIENCES,
   buildReport,
   type InterviewRecord,
   questionsFromEvents,
@@ -8,6 +9,7 @@ import {
 import { computed } from 'vue'
 import CodeView from './CodeView.vue'
 import FeedbackPanel from './FeedbackPanel.vue'
+import RecapView from './RecapView.vue'
 import ReportView from './ReportView.vue'
 
 const props = defineProps<{ record: InterviewRecord }>()
@@ -19,7 +21,16 @@ const questions = computed(() => questionsFromEvents(props.record.events))
 
 <template>
   <div class="record">
-    <ReportView v-if="report" :report="report" :audience="state.interview?.audience" />
+    <RecapView
+      v-if="state.recap"
+      :parts="state.recap"
+      :audience="state.interview && AUDIENCES[state.interview.audience].label"
+    />
+    <section v-else-if="record.kind === 'recap'">
+      <h1>Recap</h1>
+      <p class="muted">The agent never sent this Recap.</p>
+    </section>
+    <ReportView v-else-if="report" :report="report" :audience="state.interview?.audience" />
     <section v-else>
       <h1>No Report</h1>
       <p class="muted">No Question got an Answer or a Skip in this Interview.</p>

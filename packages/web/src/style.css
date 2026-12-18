@@ -590,3 +590,31 @@ button.small {
   color: var(--fg);
   border-color: var(--border-strong);
 }
+
+/* Recap */
+.recap-toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin: 0.5rem 0 1rem;
+}
+.recap-toc a {
+  color: inherit;
+}
+.recap-part {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+.explanation {
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+.key-terms dt {
+  font-weight: 600;
+  margin-top: 0.5rem;
+}
+.key-terms dd {
+  margin: 0.1rem 0 0;
+  color: var(--muted);
+}

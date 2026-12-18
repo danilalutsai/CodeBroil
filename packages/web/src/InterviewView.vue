@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { buildReport } from '@codebroil/shared'
+import { AUDIENCES, buildReport } from '@codebroil/shared'
 import { computed, ref } from 'vue'
 import CodeView from './CodeView.vue'
 import FeedbackPanel from './FeedbackPanel.vue'
+import RecapView from './RecapView.vue'
 import ReportView from './ReportView.vue'
 import StartScreen from './StartScreen.vue'
 import type { InterviewSource } from './source'
@@ -35,6 +36,17 @@ const reportVisible = computed(
     <section v-else-if="state.status === 'idle'" class="empty">
       <h1>CodeBroil</h1>
       <p>Waiting for your agent to start…</p>
+    </section>
+
+    <RecapView
+      v-else-if="state.recap"
+      :parts="state.recap"
+      :audience="state.interview && AUDIENCES[state.interview.audience].label"
+    />
+
+    <section v-else-if="state.status === 'waiting_for_recap'" class="empty">
+      <h1>Recap</h1>
+      <p>Your agent is writing the Recap…</p>
     </section>
 
     <template v-else-if="reportVisible">
