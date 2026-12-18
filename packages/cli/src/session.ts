@@ -11,6 +11,7 @@ import {
   type RecapPart,
   type RecordEvent,
   type SessionKind,
+  type SessionLink,
   type StartChoice,
   type StudyAdvice,
   type Topic,
@@ -28,6 +29,9 @@ export class Session {
   private state: PageState = { status: 'idle' }
   private agentEvents: AgentEvent[] = []
   private wake: (() => void) | undefined
+  /** After a Recap or a Report: until when the user's next step reaches the waiting agent. */
+  private followUp: { until: number; done: boolean } | undefined
+  private lastWait = 0
 
   /**
    * @param rulesFor the agent-facing rules for an Audience, sent with the started event.
@@ -60,6 +64,7 @@ export class Session {
     topics: Topic[] | undefined,
     focus: string | undefined,
     audience: Audience | undefined,
+    link: { from?: SessionLink; note?: string } = {},
   ) {
     const { status } = this.state
     const current = this.kind()
@@ -79,6 +84,8 @@ export class Session {
       ...(topics && { topics }),
       ...(focus && { focus }),
       ...(audience && { preselectedAudience: audience }),
+      ...(link.from && { from: link.from }),
+      ...(link.note && { note: link.note }),
     })
   }
 
@@ -95,6 +102,42 @@ export class Session {
 
   kind(): SessionKind {
     return this.state.kind ?? 'interview'
+  }
+
+  /** Over: the Recap was sent, or the Interview ended. A new session may start. */
+  finished(): boolean {
+    return this.state.status === 'recap' || this.state.status === 'ended'
+  }
+
+  /** Open the follow-up window: for `ms`, wait_for_answer can return the user's next step. */
+  openFollowUp(ms: number): void {
+    this.followUp = { until: Date.now() + ms, done: false }
+  }
+
+  /** Whether a click on the page reaches the agent now: the window is open and the agent is waiting. */
+  followUpLive(): boolean {
+    const f = this.followUp
+    if (!f || f.done || Date.now() >= f.until) return false
+    return this.wake !== undefined || Date.now() - this.lastWait < 10_000
+  }
+
+  /** Whether the page should offer next steps at all (live, or as a prompt to copy). */
+  followUpOpened(): boolean {
+    return this.followUp !== undefined
+  }
+
+  /** An event the agent has not picked up yet, if any. */
+  takeEvent(): AgentEvent | undefined {
+    return this.agentEvents.shift()
+  }
+
+  /** From the page, through the server: hand the user's next step to the waiting agent. */
+  requestNext(event: AgentEvent): void {
+    if (!this.followUp || !this.followUpLive()) {
+      throw new SessionError('Your agent is no longer waiting: copy the prompt instead')
+    }
+    this.followUp.done = true
+    this.push(event)
   }
 
   /** From the agent: the Recap, one part per Topic. Sent once. */
@@ -241,11 +284,18 @@ export class Session {
   async waitForEvent(ms: number): Promise<AgentEvent> {
     const ready = this.agentEvents.shift()
     if (ready) return ready
+    const f = this.followUp
+    if (f && (f.done || Date.now() >= f.until)) {
+      f.done = true
+      return { type: 'closed' }
+    }
+    this.lastWait = Date.now()
+    const wait = f ? Math.min(ms, f.until - Date.now()) : ms
     // Only one call waits at a time: an older call returns still_waiting, so no event is lost.
     this.wake?.()
     let wakeOf: (() => void) | undefined
     await new Promise<void>((resolve) => {
-      const timer = setTimeout(done, ms)
+      const timer = setTimeout(done, wait)
       wakeOf = done
       function done() {
         clearTimeout(timer)
@@ -254,7 +304,14 @@ export class Session {
       this.wake = done
     })
     if (this.wake === wakeOf) this.wake = undefined
-    return this.agentEvents.shift() ?? { type: 'still_waiting' }
+    this.lastWait = Date.now()
+    const next = this.agentEvents.shift()
+    if (next) return next
+    if (f && Date.now() >= f.until) {
+      f.done = true
+      return { type: 'closed' }
+    }
+    return { type: 'still_waiting' }
   }
 
   private push(event: AgentEvent) {

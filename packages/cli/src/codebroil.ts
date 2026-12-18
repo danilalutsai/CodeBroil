@@ -8,12 +8,15 @@ import {
   FinishInput,
   HintInput,
   type InterviewRecord,
+  type NextRequest,
   type RecapPart,
   type RecordEvent,
   SCHEMA_VERSION,
   type SessionKind,
+  type SessionLink,
   ShowRecapInput,
   StartInterviewInput,
+  TOPICS_REDECLARED,
   type Topic,
   wordCount,
 } from '@codebroil/shared'
@@ -24,10 +27,13 @@ import { allowedFile, CitationError, checkTopicFiles, focusFolder, readExcerpt }
 import { createPageApp, type RunningPage, startPageServer } from './page-server.js'
 import { Session, SessionError } from './session.js'
 import { DEFAULT_MAX_TOKENS, estimateTokens } from './size.js'
-import { codebroilHome, gitSnapshot, projectKey, RecordFile } from './store.js'
+import { codebroilHome, findRecords, gitSnapshot, projectKey, RecordFile } from './store.js'
 
 /** How long one wait_for_answer call waits: under the ~60s tool timeout of Codex and Cursor CLI (ADR 0001). */
 export const DEFAULT_WAIT_MS = 45_000
+
+/** After a Recap or a Report, how long the agent keeps waiting for the user's next step. */
+export const FOLLOW_UP_MS = 3 * 60_000
 
 export interface CodebroilOptions {
   /** The Project root; citations are relative to it. */
@@ -41,6 +47,8 @@ export interface CodebroilOptions {
   home?: string
   /** Project size, in estimated tokens, above which a Focus is required. */
   maxTokens?: number
+  /** How long after a Recap or a Report the user's next step reaches the agent live. */
+  followUpMs?: number
 }
 
 export interface Codebroil {
@@ -60,6 +68,7 @@ Interview flow:
 3. Call wait_for_answer until it returns a started event. It carries the chosen Audience, the Question count and the rules to follow.
 4. For each Question: call ask_question, then wait_for_answer until it returns an answered or skipped event, then show_feedback. Answer hint_requested with show_hint.
 5. After the last Question, or an ended_early event, call finish_interview with advice for the Study next Topics.
+After show_recap or finish_interview, keep calling wait_for_answer until it returns closed: the user may ask from the page for an Interview on the Recap's Topics (interview_requested) or a Recap of one Study next Topic (study_requested). If the user's prompt gives a CodeBroil record id, pass it as from.
 "still_waiting" only means the user is not done yet: call wait_for_answer again. There is no time limit.
 If the user closed the page, call open_page.`
 
@@ -67,31 +76,46 @@ const text = (t: string): CallToolResult => ({ content: [{ type: 'text', text: t
 const error = (t: string): CallToolResult => ({ ...text(t), isError: true })
 
 export function createCodebroil(options: CodebroilOptions): Codebroil {
-  let file: RecordFile | undefined
-  let record: InterviewRecord | undefined
-  // Save the record after every event; it is created with the first one.
-  function save(events: RecordEvent[]) {
-    if (!record) {
-      record = {
-        schemaVersion: SCHEMA_VERSION,
-        id: randomUUID(),
-        kind: events[0]?.type === 'setup' && events[0].kind === 'recap' ? 'recap' : 'interview',
-        status: 'in_progress',
-        project: projectKey(options.root),
-        ...gitSnapshot(options.root),
-        createdAt: events[0]?.at ?? new Date().toISOString(),
-        pid: process.pid,
-        events: [],
+  const home = options.home ?? codebroilHome()
+  /** One record per session: created with its first event, saved after every event. */
+  function recorder() {
+    let file: RecordFile | undefined
+    let record: InterviewRecord | undefined
+    function save(events: RecordEvent[]) {
+      if (!record) {
+        const setup = events[0]?.type === 'setup' ? events[0] : undefined
+        record = {
+          schemaVersion: SCHEMA_VERSION,
+          id: randomUUID(),
+          kind: setup?.kind === 'recap' ? 'recap' : 'interview',
+          ...(setup?.from && { from: setup.from }),
+          status: 'in_progress',
+          project: projectKey(options.root),
+          ...gitSnapshot(options.root),
+          createdAt: events[0]?.at ?? new Date().toISOString(),
+          pid: process.pid,
+          events: [],
+        }
+        file = new RecordFile(home, record)
       }
-      file = new RecordFile(options.home ?? codebroilHome(), record)
+      record.events = [...events]
+      const ended = events.findLast((e) => e.type === 'ended')
+      if (ended?.type === 'ended') record.status = ended.reason
+      if (events.some((e) => e.type === 'recap')) record.status = 'completed'
+      file?.write(record)
     }
-    record.events = [...events]
-    const ended = events.findLast((e) => e.type === 'ended')
-    if (ended?.type === 'ended') record.status = ended.reason
-    if (events.some((e) => e.type === 'recap')) record.status = 'completed'
-    file?.write(record)
+    return { save, path: () => file?.path, record: () => record }
   }
-  const session = new Session(rulesFor, save)
+  let rec = recorder()
+  let session = new Session(rulesFor, rec.save)
+  /** Start a new session (and record) on this server: the last one is over. */
+  let previous: Session | undefined
+  function rotate() {
+    previous = session
+    rec = recorder()
+    session = new Session(rulesFor, rec.save)
+  }
+  const followUpMs = options.followUpMs ?? FOLLOW_UP_MS
   const waitMs = options.waitMs ?? DEFAULT_WAIT_MS
   let page: RunningPage | undefined
 
@@ -102,7 +126,24 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
 
   async function ensurePage(): Promise<string> {
     if (page) return page.url
-    page = await startPageServer(createPageApp(session, options.webDir))
+    page = await startPageServer(
+      createPageApp(
+        {
+          session: () => session,
+          extras: () => {
+            const id = rec.record()?.id
+            return {
+              ...(id && { recordId: id }),
+              ...(session.followUpOpened() && {
+                followUp: session.followUpLive() ? 'live' : 'copy',
+              }),
+            }
+          },
+          next,
+        },
+        options.webDir,
+      ),
+    )
     await options.openBrowser(page.url)
     return page.url
   }
@@ -138,6 +179,60 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
     return focusFolder(options.root, focus)
   }
 
+  /** Topics copied from an earlier session, or none (with a note) if any of their files is gone. */
+  async function copyTopics(topics: Topic[]): Promise<{ topics?: Topic[]; note?: string }> {
+    try {
+      for (const t of topics) await checkTopicFiles(options.root, t.files)
+      return { topics }
+    } catch (e) {
+      if (e instanceof CitationError) return { note: TOPICS_REDECLARED }
+      throw e
+    }
+  }
+
+  /** The link to an earlier record named in the user's prompt, noting if its Topics' files changed. */
+  async function linkTo(id: string): Promise<{ from: SessionLink; note?: string }> {
+    const found = findRecords(home).find((r) => r.record.id === id)?.record
+    if (!found)
+      throw new SessionError(`There is no CodeBroil record with id ${id}; start without from`)
+    const setup = found.events.findLast((e) => e.type === 'setup')
+    const { note } = await copyTopics(setup?.type === 'setup' ? (setup.topics ?? []) : [])
+    return {
+      from: { id: found.id, kind: found.kind, createdAt: found.createdAt },
+      ...(note && { note }),
+    }
+  }
+
+  /** From the page while the agent waits: start the next session and tell the agent. */
+  async function next(request: NextRequest): Promise<void> {
+    const old = session
+    const state = old.getState()
+    const record = rec.record()
+    if (!old.followUpLive() || !record) {
+      throw new SessionError('Your agent is no longer waiting: copy the prompt instead')
+    }
+    const from: SessionLink = { id: record.id, kind: record.kind, createdAt: record.createdAt }
+    const audience = state.interview?.audience
+    if (request.action === 'interview') {
+      if (old.kind() !== 'recap') throw new SessionError('"Interview me on this" follows a Recap')
+      const copy = await copyTopics(state.topics ?? [])
+      rotate()
+      session.setUp('interview', copy.topics, state.focus, audience, { from, ...copy })
+      old.requestNext({ type: 'interview_requested', topicsCopied: copy.topics !== undefined })
+    } else {
+      if (old.kind() !== 'interview') throw new SessionError('"Study this Topic" follows a Report')
+      const topic = old.topic(request.topic)
+      const copy = await copyTopics([topic])
+      rotate()
+      session.setUp('recap', copy.topics, state.focus, audience, { from, ...copy })
+      old.requestNext({
+        type: 'study_requested',
+        topic: topic.name,
+        topicsCopied: copy.topics !== undefined,
+      })
+    }
+  }
+
   /** start_interview and start_recap: open or update the shared start screen. */
   function startTool(kind: SessionKind) {
     const tool = kind === 'recap' ? 'start_recap' : 'start_interview'
@@ -145,9 +240,14 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
       topics,
       focus: rawFocus,
       audience,
+      from: fromId,
     }: StartInterviewInput): Promise<CallToolResult> => {
       try {
         const focus = await checkFocus(rawFocus, tool)
+        const link: { from?: SessionLink; note?: string } = fromId ? await linkTo(fromId) : {}
+        if (topics && topics.length < 4 && !link.from) {
+          return error('Declare 4-8 Topics')
+        }
         let checked = topics
         if (topics) {
           const names = topics.map((t) => t.name.trim().toLowerCase())
@@ -164,7 +264,8 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
             checked.push({ name: t.name.trim(), files })
           }
         }
-        session.setUp(kind, checked, focus, audience)
+        if (session.finished()) rotate()
+        session.setUp(kind, checked, focus, audience, link)
         const url = await ensurePage()
         return text(
           topics
@@ -240,8 +341,9 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
         if (missing.length)
           return error(`Add a part for every Topic; missing: ${missing.join(', ')}`)
         session.showRecap(shown)
+        session.openFollowUp(followUpMs)
         return text(
-          'The Recap is shown to the user. Tell them in chat that it is ready on the page.',
+          `The Recap is shown to the user. Tell them in chat that it is ready on the page, then keep calling wait_for_answer: for about ${Math.round(followUpMs / 60_000)} minutes the user can ask for an Interview on these Topics (interview_requested). Stop when it returns closed.`,
         )
       } catch (e) {
         if (e instanceof CitationError || e instanceof SessionError) return error(e.message)
@@ -280,9 +382,19 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
       inputSchema: {},
     },
     async () => {
-      const event = await session.waitForEvent(waitMs)
-      const next =
+      // A next step clicked between two calls is still queued on the session it came from.
+      const event = previous?.takeEvent() ?? (await session.waitForEvent(waitMs))
+      const nextStep =
         {
+          interview_requested:
+            event.type === 'interview_requested' && event.topicsCopied
+              ? 'A new Interview start screen is open with the same Topics, Focus and Audience. Call wait_for_answer until it returns a started event, then ask Questions as usual.'
+              : "The Recap's files changed, so its Topics can't be reused. Read the code again and call start_interview with fresh Topics (same Focus), then wait_for_answer until started.",
+          study_requested:
+            event.type === 'study_requested' && event.topicsCopied
+              ? `A Recap start screen for "${event.topic}" is open. Call wait_for_answer until it returns a started event, then show_recap with one part for that Topic.`
+              : `The files of "${event.type === 'study_requested' ? event.topic : ''}" changed. Read the code again and call start_recap with that Topic re-declared, then wait_for_answer until started.`,
+          closed: 'The user is done. Stop calling wait_for_answer.',
           still_waiting: 'The user is not done yet. Call wait_for_answer again.',
           started:
             session.kind() === 'recap'
@@ -294,7 +406,7 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
             'The Outcome is Skipped. Call show_feedback with only strongAnswer (no verdict, good or missing).',
           ended_early: '',
         }[event.type] || finishInstructions()
-      return text(`${JSON.stringify(event)}\n${next}`)
+      return text(`${JSON.stringify(event)}\n${nextStep}`)
     },
   )
 
@@ -341,7 +453,10 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
           items.push({ topic: topic.topic, text: a.text.trim(), ...(files && { files }) })
         }
         session.giveAdvice(items)
-        return text('Report complete. The user can read it in the browser.')
+        session.openFollowUp(followUpMs)
+        return text(
+          `Report complete. The user can read it in the browser. Keep calling wait_for_answer: for about ${Math.round(followUpMs / 60_000)} minutes the user can ask for a Recap of a Study next Topic (study_requested). Stop when it returns closed.`,
+        )
       } catch (e) {
         if (e instanceof CitationError || e instanceof SessionError) return error(e.message)
         throw e
@@ -436,7 +551,7 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
   return {
     server,
     pageUrl: () => page?.url,
-    recordPath: () => file?.path,
+    recordPath: () => rec.path(),
     async close() {
       await server.close()
       await page?.close()

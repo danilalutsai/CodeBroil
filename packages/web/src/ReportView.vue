@@ -1,7 +1,17 @@
 <script setup lang="ts">
-import { AUDIENCES, type Report, type TopicColor } from '@codebroil/shared'
+import { AUDIENCES, type Report, type SessionLink, type TopicColor } from '@codebroil/shared'
 
-const props = defineProps<{ report: Report; audience?: keyof typeof AUDIENCES }>()
+const props = defineProps<{
+  report: Report
+  audience?: keyof typeof AUDIENCES
+  from?: SessionLink
+  note?: string
+  /** Offer "Study this Topic" on each Study next Topic. */
+  study?: boolean
+}>()
+defineEmits<{ study: [topic: string] }>()
+
+const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' })
 
 const COLOR_LABEL: Record<TopicColor, string> = {
   green: 'Good',
@@ -26,7 +36,9 @@ function endedLabel() {
     <p class="muted">
       {{ endedLabel() }}
       <template v-if="audience"> · {{ AUDIENCES[audience].label }}</template>
+      <template v-if="from?.kind === 'recap'"> · after studying (Recap on {{ day(from.createdAt) }})</template>
     </p>
+    <p v-if="note" class="muted small">{{ note }}</p>
 
     <h2>Confidence map</h2>
     <ul class="map">
@@ -50,6 +62,9 @@ function endedLabel() {
         <span class="map-status">{{ COLOR_LABEL[s.color] }}</span>
         <p v-if="s.advice">{{ s.advice.text }}</p>
         <span v-if="s.advice?.files" class="files">{{ s.advice.files.join(', ') }}</span>
+        <button v-if="study" type="button" class="secondary small" @click="$emit('study', s.topic)">
+          Study this Topic
+        </button>
       </li>
     </ol>
 

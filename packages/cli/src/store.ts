@@ -102,7 +102,7 @@ interface Found {
 }
 
 /** Every readable record under home. Unreadable files are skipped, never fatal. */
-function findRecords(home: string): Found[] {
+export function findRecords(home: string): Found[] {
   const out: Found[] = []
   let dirs: string[] = []
   try {

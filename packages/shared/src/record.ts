@@ -7,6 +7,7 @@ import type {
   QuestionCount,
   RecapPart,
   SessionKind,
+  SessionLink,
   StudyAdvice,
   Topic,
 } from './index.js'
@@ -23,6 +24,8 @@ export type RecordEvent = { at: string } & (
       topics?: Topic[]
       focus?: string
       preselectedAudience?: Audience
+      from?: SessionLink
+      note?: string
     }
   | { type: 'started'; audience: Audience; count?: QuestionCount }
   /** A Recap: the agent's explanation, one part per Topic. */
@@ -60,6 +63,8 @@ export interface InterviewRecord {
   schemaVersion: number
   id: string
   kind: SessionKind
+  /** The session this one follows. */
+  from?: SessionLink
   status: RecordStatus
   /** git remote (credentials stripped, one form for SSH and HTTPS) or, without one, the folder. */
   project: string
@@ -135,6 +140,8 @@ export function applyEvent(state: PageState, e: RecordEvent): PageState {
         ...state,
         status: 'setup',
         ...(e.kind && { kind: e.kind }),
+        ...(e.from && { from: e.from }),
+        ...(e.note && { note: e.note }),
         ...(e.topics && { topics: e.topics }),
         ...(e.focus && { focus: e.focus }),
         ...(e.preselectedAudience && { preselectedAudience: e.preselectedAudience }),

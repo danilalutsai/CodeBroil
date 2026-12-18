@@ -1,14 +1,21 @@
 <script setup lang="ts">
-import type { RecapPart } from '@codebroil/shared'
+import type { RecapPart, SessionLink } from '@codebroil/shared'
 import CodeView from './CodeView.vue'
 
-defineProps<{ parts: RecapPart[]; audience?: string }>()
+defineProps<{ parts: RecapPart[]; audience?: string; from?: SessionLink; note?: string }>()
+
+const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' })
 </script>
 
 <template>
   <section class="recap">
     <h1>Recap</h1>
-    <p v-if="audience" class="muted">Explained for: {{ audience }}</p>
+    <p v-if="audience" class="muted">
+      Explained for: {{ audience }}
+      <template v-if="from?.kind === 'interview'"> · after the Interview on {{ day(from.createdAt) }}</template>
+    </p>
+    <p v-if="note" class="muted small">{{ note }}</p>
+    <slot />
     <nav class="recap-toc" aria-label="Topics">
       <a v-for="(p, i) in parts" :key="p.topic" :href="`#topic-${i}`">{{ p.topic }}</a>
     </nav>

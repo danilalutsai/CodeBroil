@@ -129,7 +129,7 @@ describe('Recap', () => {
     expect(none.isError).toBe(true)
   })
 
-  it('is sent once, and Interview tools are refused during a Recap', async () => {
+  it('is sent once, and Interview tools are refused during a Recap; then a new session may start', async () => {
     await startRecap()
     await h.agent.call('show_recap', { parts: ALL() })
     expect((await h.agent.call('show_recap', { parts: ALL() })).text).toContain('already sent')
@@ -139,7 +139,9 @@ describe('Recap', () => {
       citations: [{ file: 'a.ts', startLine: 1, endLine: 1 }],
     })
     expect(ask.text).toContain('This is a Recap')
-    expect((await h.agent.call('start_interview', {})).text).toContain('A Recap is already running')
+    // Once the Recap is shown it is over: starting again begins a new session
+    expect((await h.agent.call('start_interview', {})).isError).toBe(false)
+    expect((await h.page.state()).status).toBe('setup')
   })
 
   it('does not mix up an Interview start screen and a Recap one', async () => {

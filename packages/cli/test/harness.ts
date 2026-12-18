@@ -23,7 +23,12 @@ export function fixtureProject(files: Record<string, string>) {
  * Starts CodeBroil with a scripted agent (an MCP client calling its tools)
  * and a fake page (plain HTTP calls to the page API).
  */
-export async function startHarness(root: string, waitMs = 300, maxTokens?: number) {
+export async function startHarness(
+  root: string,
+  waitMs = 300,
+  maxTokens?: number,
+  followUpMs?: number,
+) {
   const opened: string[] = []
   const home = mkdtempSync(join(tmpdir(), 'codebroil-home-'))
   const codebroil = createCodebroil({
@@ -34,6 +39,7 @@ export async function startHarness(root: string, waitMs = 300, maxTokens?: numbe
     },
     waitMs,
     ...(maxTokens !== undefined && { maxTokens }),
+    ...(followUpMs !== undefined && { followUpMs }),
   })
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
   await codebroil.server.connect(serverSide)
@@ -61,6 +67,14 @@ export async function startHarness(root: string, waitMs = 300, maxTokens?: numbe
   const page = {
     async state(): Promise<PageState> {
       return (await fetch(new URL('api/state', pageUrl()))).json()
+    },
+    async next(request: unknown) {
+      const res = await fetch(new URL('api/next', pageUrl()), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(request),
+      })
+      return { status: res.status, body: await res.json() }
     },
     async start(choice: unknown) {
       const res = await fetch(new URL('api/start', pageUrl()), {

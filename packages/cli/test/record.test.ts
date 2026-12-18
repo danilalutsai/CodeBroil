@@ -97,7 +97,10 @@ describe('the Interview record', () => {
     await h.page.skip(id)
     await h.agent.waitForAnswer()
     await h.agent.call('show_feedback', { strongAnswer: 'v15 holds 15.' })
-    expect(stateFromEvents(read().events)).toEqual(await h.page.state())
+    // recordId and followUp come from the server, not from events
+    const { recordId, followUp: _f, ...shown } = await h.page.state()
+    expect(recordId).toBe(read().id)
+    expect(stateFromEvents(read().events)).toEqual(shown)
   })
 
   it('marks the dirty flag when the working tree has changes', async () => {
