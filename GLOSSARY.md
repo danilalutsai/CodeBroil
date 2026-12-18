@@ -63,7 +63,7 @@ _Avoid_: Jargon, definition
 How a **Question** ended: a **Verdict** or **Skipped**. Every **Outcome** counts toward the **Interview**'s total.
 
 **Verdict**:
-The grade of an **Answer**: good, partly right or weak.
+The grade of an **Answer**: good, partly right or weak. It judges whether the **Answer** is correct and on point for the **Audience**, never how long it is.
 _Avoid_: Score, mark
 
 **Skipped**:
