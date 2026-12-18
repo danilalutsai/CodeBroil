@@ -19,7 +19,9 @@ describe('the built codebroil binary', () => {
       'open_page',
       'show_feedback',
       'show_hint',
+      'show_recap',
       'start_interview',
+      'start_recap',
       'wait_for_answer',
     ])
     expect(client.getInstructions()).toContain('wait_for_answer')

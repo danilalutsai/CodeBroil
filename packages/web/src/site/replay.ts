@@ -19,6 +19,7 @@ const PAUSE: Record<RecordEvent['type'], number> = {
   feedback: 5000,
   ended: 600,
   advice: 600,
+  recap: 6000,
 }
 /** Typing speed for recorded Answers: sped up, but still readable. */
 const MS_PER_CHAR = 18

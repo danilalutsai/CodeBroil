@@ -75,8 +75,11 @@ export const StartInterviewInput = z.object({
 })
 export type StartInterviewInput = z.infer<typeof StartInterviewInput>
 
-/** The user's choices on the start screen. */
-export const StartChoice = z.object({ audience: Audience, count: QuestionCount })
+/** What the user starts: an Interview (Questions and Feedback) or a Recap (an explanation, Topic by Topic). */
+export type SessionKind = 'interview' | 'recap'
+
+/** The user's choices on the start screen. A Recap has no Question count. */
+export const StartChoice = z.object({ audience: Audience, count: QuestionCount.optional() })
 export type StartChoice = z.infer<typeof StartChoice>
 
 export const Verdict = z.enum(['good', 'partly_right', 'weak'])
@@ -149,6 +152,10 @@ export interface QuestionView {
 
 export type PageStatus =
   | 'idle'
+  /** Recap: the user pressed Start, the agent is writing it. */
+  | 'waiting_for_recap'
+  /** Recap: shown. */
+  | 'recap'
   | 'setup'
   | 'waiting_for_question'
   | 'waiting_for_answer'
@@ -159,6 +166,8 @@ export type PageStatus =
 /** Everything the page needs to render; the page holds no state of its own. */
 export interface PageState {
   status: PageStatus
+  /** Absent for an Interview. */
+  kind?: 'recap'
   /** Declared Topics; absent while the agent is still preparing them. */
   topics?: Topic[]
   focus?: string
@@ -177,6 +186,46 @@ export interface PageState {
   ended?: 'completed' | 'ended_early'
   /** The agent's Study next advice, once sent. */
   advice?: StudyAdvice[]
+  /** The Recap, one part per Topic, once the agent sent it. */
+  recap?: RecapPart[]
+}
+
+export const KeyTerm = z.object({
+  term: z.string().trim().min(1),
+  meaning: z.string().trim().min(1).describe('What the term means, in plain words'),
+})
+export type KeyTerm = z.infer<typeof KeyTerm>
+
+export const RecapPartInput = z.object({
+  topic: z.string().min(1).describe('Name of the declared Topic this part explains'),
+  explanation: z
+    .string()
+    .trim()
+    .min(1)
+    .describe("The Topic explained at the Audience's depth, within its word limit"),
+  citations: z
+    .array(Citation)
+    .min(1)
+    .describe('The lines the explanation is about; files of this Topic'),
+  keyTerms: z
+    .array(KeyTerm)
+    .describe("Terms worth knowing, each explained in plain words; at most the Audience's limit"),
+})
+
+export const ShowRecapInput = z.object({
+  parts: z
+    .array(RecapPartInput)
+    .min(1)
+    .describe('One part per declared Topic, in the order to read them'),
+})
+export type ShowRecapInput = z.infer<typeof ShowRecapInput>
+
+/** One Topic of a Recap as the page shows it. */
+export interface RecapPart {
+  topic: string
+  explanation: string
+  excerpts: Excerpt[]
+  keyTerms: KeyTerm[]
 }
 
 /** How one Question ended: a Verdict, or Skipped. */
@@ -214,7 +263,7 @@ export type AnswerInput = z.infer<typeof AnswerInput>
 
 /** What one wait_for_answer call returns. Exactly one per call. */
 export type AgentEvent =
-  | { type: 'started'; audience: Audience; count: QuestionCount; rules: string }
+  | { type: 'started'; audience: Audience; count?: QuestionCount; rules: string }
   | { type: 'answered'; questionId: string; answer: string }
   | { type: 'hint_requested'; questionId: string }
   | { type: 'skipped'; questionId: string }

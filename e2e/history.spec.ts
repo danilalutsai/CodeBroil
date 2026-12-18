@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { homeWith, openHistory, sampleRecord } from './fixtures'
+import { homeWith, openHistory, sampleRecap, sampleRecord } from './fixtures'
 
 test('codebroil open lists past Interviews and shows a Report with Answers', async ({ page }) => {
   const { home, cleanup } = homeWith([sampleRecord()])
@@ -48,6 +48,30 @@ test('the theme switcher changes the look and is remembered', async ({ page }) =
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     await page.getByRole('radio', { name: 'Light' }).click()
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  } finally {
+    proc.kill()
+    cleanup()
+  }
+})
+
+test('a saved Recap is listed and opens Topic by Topic with Key terms', async ({ page }) => {
+  const { home, cleanup } = homeWith([sampleRecord(), sampleRecap()])
+  const { url, proc } = await openHistory(home)
+  try {
+    await page.goto(url)
+    const row = page.getByRole('button', { name: /Junior dev/ })
+    await expect(row).toContainText('Recap')
+    await expect(row).toContainText('Completed')
+    await row.click()
+    await expect(page.getByRole('heading', { name: 'Recap', exact: true })).toBeVisible()
+    await expect(page.getByText('Explained for: Junior dev')).toBeVisible()
+    await expect(page.locator('.recap-part')).toHaveCount(4)
+    const first = page.locator('.recap-part').first()
+    await expect(first.getByRole('heading', { name: 'Grading' })).toBeVisible()
+    await expect(first).toContainText('How Grading works, step by step.')
+    await expect(first.locator('dt')).toHaveText('Grading term')
+    await expect(first.locator('dd')).toHaveText('What Grading means in plain words.')
+    await expect(first).toContainText('src/grading.ts')
   } finally {
     proc.kill()
     cleanup()

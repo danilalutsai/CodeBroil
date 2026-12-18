@@ -93,6 +93,45 @@ export function sampleRecord(): InterviewRecord {
   }
 }
 
+/** A finished Recap for a Junior dev. */
+export function sampleRecap(): InterviewRecord {
+  const topics = ['Grading', 'Reports', 'Storage', 'Login'].map((name) => ({
+    name,
+    files: [`src/${name.toLowerCase()}.ts`],
+  }))
+  const excerpt = (file: string) => ({
+    file,
+    firstLine: 1,
+    lines: ['export function run() {', '  return 1', '}'],
+    highlight: { startLine: 2, endLine: 2 },
+  })
+  const events: RecordEvent[] = [
+    { at: at(20), type: 'setup', kind: 'recap', topics },
+    { at: at(21), type: 'started', audience: 'junior_dev' },
+    {
+      at: at(22),
+      type: 'recap',
+      parts: topics.map((t) => ({
+        topic: t.name,
+        explanation: `How ${t.name} works, step by step.`,
+        excerpts: [excerpt(t.files[0] ?? '')],
+        keyTerms: [{ term: `${t.name} term`, meaning: `What ${t.name} means in plain words.` }],
+      })),
+    },
+  ]
+  return {
+    schemaVersion: 1,
+    id: 'sample-recap',
+    kind: 'recap',
+    status: 'completed',
+    project: 'github.com/demo/app',
+    commit: 'abc123',
+    dirty: false,
+    createdAt: at(20),
+    events,
+  }
+}
+
 export function homeWith(records: InterviewRecord[]) {
   const home = mkdtempSync(join(tmpdir(), 'codebroil-e2e-'))
   for (const r of records) {

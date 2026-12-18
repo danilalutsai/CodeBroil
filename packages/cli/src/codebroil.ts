@@ -8,15 +8,18 @@ import {
   FinishInput,
   HintInput,
   type InterviewRecord,
+  type RecapPart,
   type RecordEvent,
   SCHEMA_VERSION,
+  type SessionKind,
+  ShowRecapInput,
   StartInterviewInput,
   type Topic,
   wordCount,
 } from '@codebroil/shared'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
-import { HINT_WORD_LIMIT, rulesFor, WORD_LIMIT } from './audiences.js'
+import { HINT_WORD_LIMIT, KEY_TERM_LIMIT, rulesFor, WORD_LIMIT } from './audiences.js'
 import { allowedFile, CitationError, checkTopicFiles, focusFolder, readExcerpt } from './excerpt.js'
 import { createPageApp, type RunningPage, startPageServer } from './page-server.js'
 import { Session, SessionError } from './session.js'
@@ -49,8 +52,9 @@ export interface Codebroil {
   close(): Promise<void>
 }
 
-const INSTRUCTIONS = `CodeBroil interviews the user about their own code. Use it when the user asks to be interviewed on, quizzed about, or to practise explaining their code. If the request is unclear, ask the user in chat before starting.
-Flow:
+const INSTRUCTIONS = `CodeBroil interviews the user about their own code, or explains it to them first (a Recap). Use it when the user asks to be interviewed on, quizzed about, or to practise explaining their code; use a Recap when they want to learn or review it first. If the request is unclear, ask the user in chat before starting.
+Recap flow: start_recap without topics, read the code, start_recap again with 4-8 Topics, wait_for_answer until started (it carries the Recap rules), then show_recap with one part per Topic.
+Interview flow:
 1. Call start_interview right away, without topics, so the user can pick an Audience and a Question count while you read the code. If the user named an Audience in chat ("senior dev", "recruiter"…), pass it as audience on this first call so it is preselected. The user's choice on the start screen wins. If it says the Project is too big, ask the user which folder to focus on and pass it as focus.
 2. Read the code, then call start_interview again with 4-8 Topics (a name and its files each).
 3. Call wait_for_answer until it returns a started event. It carries the chosen Audience, the Question count and the rules to follow.
@@ -71,7 +75,7 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
       record = {
         schemaVersion: SCHEMA_VERSION,
         id: randomUUID(),
-        kind: 'interview',
+        kind: events[0]?.type === 'setup' && events[0].kind === 'recap' ? 'recap' : 'interview',
         status: 'in_progress',
         project: projectKey(options.root),
         ...gitSnapshot(options.root),
@@ -84,6 +88,7 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
     record.events = [...events]
     const ended = events.findLast((e) => e.type === 'ended')
     if (ended?.type === 'ended') record.status = ended.reason
+    if (events.some((e) => e.type === 'recap')) record.status = 'completed'
     file?.write(record)
   }
   const session = new Session(rulesFor, save)
@@ -120,12 +125,12 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
    * A Focus is a folder of the Project, returned as a normalised relative path.
    * Above the size threshold one is required. Throws CitationError otherwise.
    */
-  async function checkFocus(focus: string | undefined): Promise<string | undefined> {
+  async function checkFocus(focus: string | undefined, tool: string): Promise<string | undefined> {
     if (!focus) {
       projectTokens ??= estimateTokens(options.root)
       if (projectTokens > maxTokens) {
         throw new CitationError(
-          `This Project is about ${Math.round(projectTokens / 1000)}k tokens of code, over the ${Math.round(maxTokens / 1000)}k limit for a whole-Project Interview. Ask the user which folder or feature to focus on, then call start_interview again with focus set to that folder.`,
+          `This Project is about ${Math.round(projectTokens / 1000)}k tokens of code, over the ${Math.round(maxTokens / 1000)}k limit for a whole-Project session. Ask the user which folder or feature to focus on, then call ${tool} again with focus set to that folder.`,
         )
       }
       return undefined
@@ -133,16 +138,16 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
     return focusFolder(options.root, focus)
   }
 
-  server.registerTool(
-    'start_interview',
-    {
-      description:
-        'Open the start screen in the browser, where the user picks an Audience and a Question count. Call it first without topics, then again with 4-8 Topics once you have read the code; you may re-declare Topics until the user presses Start.',
-      inputSchema: StartInterviewInput.shape,
-    },
-    async ({ topics, focus: rawFocus, audience }) => {
+  /** start_interview and start_recap: open or update the shared start screen. */
+  function startTool(kind: SessionKind) {
+    const tool = kind === 'recap' ? 'start_recap' : 'start_interview'
+    return async ({
+      topics,
+      focus: rawFocus,
+      audience,
+    }: StartInterviewInput): Promise<CallToolResult> => {
       try {
-        const focus = await checkFocus(rawFocus)
+        const focus = await checkFocus(rawFocus, tool)
         let checked = topics
         if (topics) {
           const names = topics.map((t) => t.name.trim().toLowerCase())
@@ -159,12 +164,84 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
             checked.push({ name: t.name.trim(), files })
           }
         }
-        session.setUp(checked, focus, audience)
+        session.setUp(kind, checked, focus, audience)
         const url = await ensurePage()
         return text(
           topics
             ? `Topics shown at ${url}. Now call wait_for_answer until it returns a started event.`
-            : `Start screen open at ${url}. Read the code, then call start_interview again with 4-8 Topics.`,
+            : `Start screen open at ${url}. Read the code, then call ${tool} again with 4-8 Topics.`,
+        )
+      } catch (e) {
+        if (e instanceof CitationError || e instanceof SessionError) return error(e.message)
+        throw e
+      }
+    }
+  }
+
+  server.registerTool(
+    'start_interview',
+    {
+      description:
+        'Open the start screen in the browser, where the user picks an Audience and a Question count. Call it first without topics, then again with 4-8 Topics once you have read the code; you may re-declare Topics until the user presses Start.',
+      inputSchema: StartInterviewInput.shape,
+    },
+    startTool('interview'),
+  )
+
+  server.registerTool(
+    'start_recap',
+    {
+      description:
+        'Open the Recap start screen in the browser, where the user picks an Audience. Call it first without topics, then again with 4-8 Topics once you have read the code. After the started event, send the Recap with show_recap.',
+      inputSchema: StartInterviewInput.shape,
+    },
+    startTool('recap'),
+  )
+
+  server.registerTool(
+    'show_recap',
+    {
+      description:
+        "Show the Recap: one part per declared Topic, each explaining the Topic at the Audience's depth, with citations (files of that Topic) and Key terms explained in plain words. Sent once, after the started event.",
+      inputSchema: ShowRecapInput.shape,
+    },
+    async ({ parts }) => {
+      try {
+        session.assertRecapOpen()
+        const audience = session.getState().interview?.audience
+        const topics = session.getState().topics ?? []
+        const seen = new Set<string>()
+        const shown: RecapPart[] = []
+        for (const part of parts) {
+          const topic = session.topic(part.topic)
+          if (seen.has(topic.name)) return error(`Topic "${topic.name}" has more than one part`)
+          seen.add(topic.name)
+          if (audience) {
+            const words = wordCount(part.explanation)
+            if (words > WORD_LIMIT[audience]) {
+              return error(
+                `The part for "${topic.name}" has ${words} words; at most ${WORD_LIMIT[audience]} for this Audience`,
+              )
+            }
+            if (part.keyTerms.length > KEY_TERM_LIMIT[audience]) {
+              return error(
+                `The part for "${topic.name}" has ${part.keyTerms.length} Key terms; at most ${KEY_TERM_LIMIT[audience]} for this Audience`,
+              )
+            }
+          }
+          shown.push({
+            topic: topic.name,
+            explanation: part.explanation,
+            excerpts: await cite(topic, part.citations),
+            keyTerms: part.keyTerms,
+          })
+        }
+        const missing = topics.filter((t) => !seen.has(t.name)).map((t) => t.name)
+        if (missing.length)
+          return error(`Add a part for every Topic; missing: ${missing.join(', ')}`)
+        session.showRecap(shown)
+        return text(
+          'The Recap is shown to the user. Tell them in chat that it is ready on the page.',
         )
       } catch (e) {
         if (e instanceof CitationError || e instanceof SessionError) return error(e.message)
@@ -207,7 +284,10 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
       const next =
         {
           still_waiting: 'The user is not done yet. Call wait_for_answer again.',
-          started: 'Follow these rules for the whole Interview. Now call ask_question.',
+          started:
+            session.kind() === 'recap'
+              ? 'Follow these rules. Now call show_recap with one part per Topic.'
+              : 'Follow these rules for the whole Interview. Now call ask_question.',
           answered: 'Grade the Answer, then call show_feedback with a verdict and a strongAnswer.',
           hint_requested: `Call show_hint with one Hint (at most ${HINT_WORD_LIMIT} words), then wait_for_answer again.`,
           skipped:

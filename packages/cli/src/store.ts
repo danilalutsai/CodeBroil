@@ -117,7 +117,10 @@ function findRecords(home: string): Found[] {
       const path = join(home, dir, file)
       try {
         const record = JSON.parse(readFileSync(path, 'utf8')) as InterviewRecord
-        if (record.kind === 'interview' && Array.isArray(record.events)) {
+        if (
+          (record.kind === 'interview' || record.kind === 'recap') &&
+          Array.isArray(record.events)
+        ) {
           out.push({ ref: `${dir}/${file}`, path, record })
         }
       } catch {
@@ -152,10 +155,9 @@ export function listRecords(home: string): RecordSummary[] {
         project: record.project,
         createdAt: record.createdAt,
         status: record.status,
-        ...(state.interview && {
-          audience: state.interview.audience,
-          count: state.interview.count,
-        }),
+        kind: record.kind,
+        ...(state.interview && { audience: state.interview.audience }),
+        ...(state.interview?.count && { count: state.interview.count }),
         reached: state.outcomes?.length ?? 0,
       }
     })
