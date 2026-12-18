@@ -30,3 +30,12 @@ args = ["/absolute/path/to/CodeBroil/packages/cli/dist/main.js"]
 ```
 
 Then ask your agent: "Use CodeBroil to ask me one question about this code."
+
+## Settings
+
+Environment variables read by the server:
+
+- `CODEBROIL_MAX_TOKENS`: Project size, in estimated tokens (characters ÷ 4 of the code, without lock files, images, binaries and ignored files), above which the agent must ask you for a Focus folder. Default `150000`.
+- `CODEBROIL_HOME`: where Interview records are kept. Default `~/.codebroil`.
+- `CODEBROIL_ROOT`: the Project root. Default: the folder the agent runs in.
+- `CODEBROIL_NO_BROWSER=1`: don't open the browser, only print the page URL.

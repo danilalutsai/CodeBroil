@@ -17,9 +17,10 @@ import {
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { HINT_WORD_LIMIT, rulesFor, WORD_LIMIT } from './audiences.js'
-import { allowedFile, CitationError, checkTopicFiles, readExcerpt } from './excerpt.js'
+import { allowedFile, CitationError, checkTopicFiles, focusFolder, readExcerpt } from './excerpt.js'
 import { createPageApp, type RunningPage, startPageServer } from './page-server.js'
 import { Session, SessionError } from './session.js'
+import { DEFAULT_MAX_TOKENS, estimateTokens } from './size.js'
 import { codebroilHome, gitSnapshot, projectKey, RecordFile } from './store.js'
 
 /** How long one wait_for_answer call waits: under the ~60s tool timeout of Codex and Cursor CLI (ADR 0001). */
@@ -35,6 +36,8 @@ export interface CodebroilOptions {
   waitMs?: number
   /** Where Interview records are saved; defaults to ~/.codebroil. */
   home?: string
+  /** Project size, in estimated tokens, above which a Focus is required. */
+  maxTokens?: number
 }
 
 export interface Codebroil {
@@ -48,7 +51,7 @@ export interface Codebroil {
 
 const INSTRUCTIONS = `CodeBroil interviews the user about their own code. Use it when the user asks to be interviewed on, quizzed about, or to practise explaining their code. If the request is unclear, ask the user in chat before starting.
 Flow:
-1. Call start_interview right away, without topics, so the user can pick an Audience and a Question count while you read the code. If the user named an Audience in chat ("senior dev", "recruiter"…), pass it as audience on this first call so it is preselected. The user's choice on the start screen wins.
+1. Call start_interview right away, without topics, so the user can pick an Audience and a Question count while you read the code. If the user named an Audience in chat ("senior dev", "recruiter"…), pass it as audience on this first call so it is preselected. The user's choice on the start screen wins. If it says the Project is too big, ask the user which folder to focus on and pass it as focus.
 2. Read the code, then call start_interview again with 4-8 Topics (a name and its files each).
 3. Call wait_for_answer until it returns a started event. It carries the chosen Audience, the Question count and the rules to follow.
 4. For each Question: call ask_question, then wait_for_answer until it returns an answered or skipped event, then show_feedback. Answer hint_requested with show_hint.
@@ -111,6 +114,25 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
     return excerpts
   }
 
+  let projectTokens: number | undefined
+  const maxTokens = options.maxTokens ?? DEFAULT_MAX_TOKENS
+  /**
+   * A Focus is a folder of the Project, returned as a normalised relative path.
+   * Above the size threshold one is required. Throws CitationError otherwise.
+   */
+  async function checkFocus(focus: string | undefined): Promise<string | undefined> {
+    if (!focus) {
+      projectTokens ??= estimateTokens(options.root)
+      if (projectTokens > maxTokens) {
+        throw new CitationError(
+          `This Project is about ${Math.round(projectTokens / 1000)}k tokens of code, over the ${Math.round(maxTokens / 1000)}k limit for a whole-Project Interview. Ask the user which folder or feature to focus on, then call start_interview again with focus set to that folder.`,
+        )
+      }
+      return undefined
+    }
+    return focusFolder(options.root, focus)
+  }
+
   server.registerTool(
     'start_interview',
     {
@@ -118,18 +140,23 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
         'Open the start screen in the browser, where the user picks an Audience and a Question count. Call it first without topics, then again with 4-8 Topics once you have read the code; you may re-declare Topics until the user presses Start.',
       inputSchema: StartInterviewInput.shape,
     },
-    async ({ topics, focus, audience }) => {
+    async ({ topics, focus: rawFocus, audience }) => {
       try {
+        const focus = await checkFocus(rawFocus)
         let checked = topics
         if (topics) {
           const names = topics.map((t) => t.name.trim().toLowerCase())
           if (new Set(names).size !== names.length) return error('Topic names must be unique')
           checked = []
           for (const t of topics) {
-            checked.push({
-              name: t.name.trim(),
-              files: await checkTopicFiles(options.root, t.files),
-            })
+            const files = await checkTopicFiles(options.root, t.files)
+            const outside = focus && files.find((f) => !f.startsWith(`${focus}/`))
+            if (outside) {
+              return error(
+                `${outside} (Topic "${t.name}") is outside the Focus ${focus}/; pick files inside it`,
+              )
+            }
+            checked.push({ name: t.name.trim(), files })
           }
         }
         session.setUp(checked, focus, audience)

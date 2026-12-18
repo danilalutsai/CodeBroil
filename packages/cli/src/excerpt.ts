@@ -88,3 +88,15 @@ export async function readExcerpt(root: string, citation: Citation): Promise<Exc
     highlight: { startLine: citation.startLine, endLine: citation.endLine },
   }
 }
+
+/** The Focus as a normalised folder path inside the Project; CitationError if it is not one. */
+export async function focusFolder(root: string, focus: string): Promise<string> {
+  const rel = projectPath(root, focus.replace(/\/+$/, ''))
+  const info = await stat(resolve(root, rel)).catch(() => undefined)
+  if (!rel || !info?.isDirectory()) {
+    throw new CitationError(
+      `Focus ${focus} is not a folder of the Project; pass a folder path relative to its root`,
+    )
+  }
+  return rel
+}

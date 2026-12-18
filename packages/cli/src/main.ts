@@ -35,6 +35,9 @@ if (process.argv[2] === 'open') {
     root: process.env.CODEBROIL_ROOT ?? process.cwd(),
     webDir: web,
     home,
+    ...(process.env.CODEBROIL_MAX_TOKENS && {
+      maxTokens: Number(process.env.CODEBROIL_MAX_TOKENS),
+    }),
     openBrowser: (url) => {
       console.error(`codebroil: page at ${url}`)
       return openBrowser(url)
