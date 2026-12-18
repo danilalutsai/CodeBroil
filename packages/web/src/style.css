@@ -1,41 +1,127 @@
+/* Colours live in variables so every surface works in both looks. */
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #fafafa;
+  --fg: #1d1d1f;
+  --muted: #6b6b70;
+  --surface: #ffffff;
+  --border: #dcdce0;
+  --border-strong: #b5b5bb;
+  --accent: #1d1d1f;
+  --accent-fg: #ffffff;
+  --code-bg: #ffffff;
+  --code-hl: #fff4c2;
+  --line-num: #a0a0a6;
+  --chip: #ececef;
+  --hint-bg: #eef5ff;
+  --strong-bg: #f1f9f3;
+  --error-bg: #fde8e8;
+  --error-fg: #9b1c1c;
+  --good: #2e9e4f;
+  --partly: #d9a400;
+  --weak: #d64545;
+  --skipped: #8a8a8a;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121214;
+  --fg: #e8e8ec;
+  --muted: #9a9aa3;
+  --surface: #1c1c20;
+  --border: #303036;
+  --border-strong: #4a4a52;
+  --accent: #e8e8ec;
+  --accent-fg: #121214;
+  --code-bg: #0d1117;
+  --code-hl: #3a3214;
+  --line-num: #5c6370;
+  --chip: #2a2a30;
+  --hint-bg: #16263d;
+  --strong-bg: #13281b;
+  --error-bg: #3b1414;
+  --error-fg: #ffb4b4;
+  --good: #3fb760;
+  --partly: #e0b220;
+  --weak: #ec6262;
+  --skipped: #8f8f96;
+}
+
 :root {
   font-family: system-ui, sans-serif;
-  color: #1d1d1f;
-  background: #fafafa;
+  color: var(--fg);
+  background: var(--bg);
   line-height: 1.5;
 }
 body {
   margin: 0;
 }
 main {
+  position: relative;
   padding: 1.5rem;
   max-width: 1400px;
   margin: 0 auto;
 }
+
+/* Theme switcher */
+.theme-switcher {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+}
+.theme-switcher button {
+  margin: 0;
+  padding: 0.25rem 0.7rem;
+  font-size: 0.8rem;
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+.theme-switcher button.on {
+  background: var(--chip);
+  color: var(--fg);
+  border-color: var(--border-strong);
+}
+
+/* Layout */
 .split {
   display: grid;
   grid-template-columns: 3fr 2fr;
   gap: 1.5rem;
 }
+.start-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+}
+/* Grid items default to min-width: auto, so wide code would push the column off screen. */
+.split > *,
+.start-grid > * {
+  min-width: 0;
+}
 @media (max-width: 900px) {
-  .split {
+  .split,
+  .start-grid {
     grid-template-columns: 1fr;
   }
 }
+
+/* Code */
 .code {
   margin: 0 0 1rem;
-  background: #fff;
-  border: 1px solid #ddd;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
   border-radius: 8px;
   overflow: auto;
 }
 .code figcaption {
   padding: 0.4rem 0.8rem;
-  border-bottom: 1px solid #ddd;
+  border-bottom: 1px solid var(--border);
   font:
     0.85rem ui-monospace,
     monospace;
-  color: #555;
+  color: var(--muted);
 }
 .code pre {
   margin: 0;
@@ -50,26 +136,33 @@ main {
   white-space: pre;
 }
 .line.hl {
-  background: #fff4c2;
+  background: var(--code-hl);
 }
 .num {
   display: inline-block;
   width: 3.5ch;
   margin-right: 1ch;
   text-align: right;
-  color: #999;
+  color: var(--line-num);
   user-select: none;
 }
-.question {
-  font-size: 1.15rem;
+.tok {
+  color: var(--tl, inherit);
 }
+:root[data-theme="dark"] .tok {
+  color: var(--td, inherit);
+}
+
+/* Controls */
 textarea {
   width: 100%;
   box-sizing: border-box;
   font: inherit;
   padding: 0.6rem;
   border-radius: 6px;
-  border: 1px solid #bbb;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--fg);
 }
 button {
   margin-top: 0.6rem;
@@ -77,59 +170,94 @@ button {
   font: inherit;
   border-radius: 6px;
   border: 0;
-  background: #1d1d1f;
-  color: #fff;
+  background: var(--accent);
+  color: var(--accent-fg);
   cursor: pointer;
 }
 button:disabled {
   opacity: 0.4;
   cursor: default;
 }
+button.secondary {
+  background: var(--surface);
+  color: var(--fg);
+  border: 1px solid var(--border-strong);
+}
+.actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* Question and Answer */
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.topic {
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  background: var(--chip);
+  color: var(--fg);
+}
+.question {
+  font-size: 1.15rem;
+}
 .answer {
   white-space: pre-wrap;
-  background: #fff;
-  border: 1px solid #ddd;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 6px;
   padding: 0.6rem;
 }
+.hint {
+  background: var(--hint-bg);
+  border-radius: 6px;
+  padding: 0.6rem 0.8rem;
+}
+.question,
+.answer,
+.hint {
+  overflow-wrap: anywhere;
+}
+
+/* Feedback */
 .feedback {
-  border-left: 4px solid #999;
+  border-left: 4px solid var(--skipped);
   padding-left: 0.8rem;
 }
 .feedback[data-verdict="good"] {
-  border-color: #2e9e4f;
+  border-color: var(--good);
 }
 .feedback[data-verdict="partly_right"] {
-  border-color: #d9a400;
+  border-color: var(--partly);
 }
 .feedback[data-verdict="weak"] {
-  border-color: #d64545;
+  border-color: var(--weak);
 }
-.muted {
-  color: #777;
+.feedback h4 {
+  margin: 0.8rem 0 0.3rem;
 }
-.error {
-  background: #fde8e8;
-  color: #9b1c1c;
-  padding: 0.5rem 0.8rem;
+.feedback ul {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+.feedback .code {
+  margin-top: 0.8rem;
+}
+.strong {
+  white-space: pre-wrap;
+  background: var(--strong-bg);
   border-radius: 6px;
+  padding: 0.6rem 0.8rem;
 }
-.empty {
-  text-align: center;
-  margin-top: 20vh;
-}
+
+/* Start screen */
 .start h1 {
   margin-top: 0;
-}
-.start-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1.5rem;
-}
-@media (max-width: 900px) {
-  .start-grid {
-    grid-template-columns: 1fr;
-  }
 }
 fieldset {
   border: 0;
@@ -146,8 +274,8 @@ legend {
   column-gap: 0.6rem;
   padding: 0.6rem 0.8rem;
   margin-bottom: 0.4rem;
-  background: #fff;
-  border: 1px solid #ddd;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 8px;
   cursor: pointer;
 }
@@ -157,11 +285,11 @@ legend {
 }
 .choice.picked,
 .count.picked {
-  border-color: #1d1d1f;
-  box-shadow: 0 0 0 1px #1d1d1f;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 .example {
-  color: #666;
+  color: var(--muted);
   font-size: 0.9rem;
 }
 .divider {
@@ -169,7 +297,7 @@ legend {
   font-size: 0.8rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #888;
+  color: var(--muted);
 }
 .counts {
   display: flex;
@@ -177,8 +305,8 @@ legend {
 }
 .count {
   padding: 0.4rem 1rem;
-  background: #fff;
-  border: 1px solid #ddd;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 8px;
   cursor: pointer;
 }
@@ -197,65 +325,23 @@ legend {
   font:
     0.8rem ui-monospace,
     monospace;
-  color: #666;
+  color: var(--muted);
+}
+
+/* Misc */
+.muted {
+  color: var(--muted);
 }
 .small {
   font-size: 0.85rem;
 }
-.progress {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  margin: 0;
-  color: #555;
-  font-size: 0.9rem;
-}
-.topic {
-  padding: 0.1rem 0.6rem;
-  border-radius: 999px;
-  background: #ececec;
-  color: #333;
-}
-.actions {
-  display: flex;
-  gap: 0.5rem;
-}
-button.secondary {
-  background: #fff;
-  color: #1d1d1f;
-  border: 1px solid #bbb;
-}
-.hint {
-  background: #eef5ff;
+.error {
+  background: var(--error-bg);
+  color: var(--error-fg);
+  padding: 0.5rem 0.8rem;
   border-radius: 6px;
-  padding: 0.6rem 0.8rem;
 }
-.feedback[data-verdict="skipped"] {
-  border-color: #8a8a8a;
-}
-.feedback h4 {
-  margin: 0.8rem 0 0.3rem;
-}
-.feedback ul {
-  margin: 0;
-  padding-left: 1.2rem;
-}
-.strong {
-  white-space: pre-wrap;
-  background: #f3faf5;
-  border-radius: 6px;
-  padding: 0.6rem 0.8rem;
-}
-/* Grid items default to min-width: auto, so wide code would push the column off screen. */
-.split > *,
-.start-grid > * {
-  min-width: 0;
-}
-.question,
-.answer,
-.hint {
-  overflow-wrap: anywhere;
-}
-.feedback .code {
-  margin-top: 0.8rem;
+.empty {
+  text-align: center;
+  margin-top: 20vh;
 }

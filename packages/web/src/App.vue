@@ -5,6 +5,7 @@ import { fetchState, requestHint, requestSkip, submitAnswer } from './api'
 import CodeView from './CodeView.vue'
 import FeedbackPanel from './FeedbackPanel.vue'
 import StartScreen from './StartScreen.vue'
+import ThemeSwitcher from './ThemeSwitcher.vue'
 
 const state = ref<PageState>({ status: 'idle' })
 const draft = ref('')
@@ -57,6 +58,7 @@ onUnmounted(() => clearInterval(timer))
 
 <template>
   <main>
+    <ThemeSwitcher />
     <p v-if="error" class="error" role="alert">{{ error }}</p>
 
     <StartScreen v-if="state.status === 'setup'" :state="state" @started="refresh" />
