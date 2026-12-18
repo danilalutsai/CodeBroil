@@ -1,7 +1,26 @@
 <script setup lang="ts">
 import type { Excerpt } from '@codebroil/shared'
+import { ref, watchEffect } from 'vue'
+import { highlightLines, type Token } from './highlight'
 
-defineProps<{ excerpt: Excerpt }>()
+const props = defineProps<{ excerpt: Excerpt }>()
+
+// Plain text first, colours as soon as the highlighter is ready.
+const tokens = ref<Token[][]>()
+watchEffect(async () => {
+  const { file, lines } = props.excerpt
+  tokens.value = undefined
+  try {
+    tokens.value = await highlightLines(file, lines)
+  } catch {
+    tokens.value = undefined // unknown grammar or load error: stay plain
+  }
+})
+
+const isCited = (i: number) => {
+  const n = props.excerpt.firstLine + i
+  return n >= props.excerpt.highlight.startLine && n <= props.excerpt.highlight.endLine
+}
 </script>
 
 <template>
@@ -11,12 +30,13 @@ defineProps<{ excerpt: Excerpt }>()
       v-for="(line, i) in excerpt.lines"
       :key="i"
       class="line"
-      :class="{
-        hl:
-          excerpt.firstLine + i >= excerpt.highlight.startLine &&
-          excerpt.firstLine + i <= excerpt.highlight.endLine,
-      }"
-    ><span class="num">{{ excerpt.firstLine + i }}</span>{{ line }}
+      :class="{ hl: isCited(i) }"
+    ><span class="num">{{ excerpt.firstLine + i }}</span><template v-if="tokens?.[i]"><span
+      v-for="(t, j) in tokens[i]"
+      :key="j"
+      class="tok"
+      :style="{ '--tl': t.light, '--td': t.dark }"
+    >{{ t.content }}</span></template><template v-else>{{ line }}</template>
 </span></code></pre>
   </figure>
 </template>
