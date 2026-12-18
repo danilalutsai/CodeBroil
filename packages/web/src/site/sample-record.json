@@ -1,0 +1,264 @@
+{
+  "schemaVersion": 1,
+  "id": "sample-codebroil",
+  "kind": "interview",
+  "status": "completed",
+  "project": "github.com/danilalutsai/codebroil",
+  "commit": null,
+  "dirty": false,
+  "createdAt": "2026-12-18T10:00:00.000Z",
+  "events": [
+    {
+      "at": "2026-12-18T10:00:00.000Z",
+      "type": "setup",
+      "topics": [
+        {
+          "name": "Waiting for the user",
+          "files": ["packages/cli/src/session.ts"]
+        },
+        {
+          "name": "Which code may be shown",
+          "files": ["packages/cli/src/excerpt.ts"]
+        },
+        {
+          "name": "Where records are kept",
+          "files": ["packages/cli/src/store.ts"]
+        },
+        {
+          "name": "The local page",
+          "files": ["packages/cli/src/page-server.ts"]
+        }
+      ]
+    },
+    {
+      "at": "2026-12-18T10:00:40.000Z",
+      "type": "started",
+      "audience": "senior_dev",
+      "count": 3
+    },
+    {
+      "at": "2026-12-18T10:01:00.000Z",
+      "type": "question",
+      "id": "q1",
+      "number": 1,
+      "topic": "Waiting for the user",
+      "text": "Coding agents cut a tool call off after about 60 seconds, but a person may think for ten minutes. How does this code wait for an Answer without hitting that limit, and what happens if two waits overlap?",
+      "excerpts": [
+        {
+          "file": "packages/cli/src/session.ts",
+          "firstLine": 193,
+          "lines": [
+            "  }",
+            "",
+            "  /** Resolve with the next event, or still_waiting after `ms`. Never waits longer. */",
+            "  async waitForEvent(ms: number): Promise<AgentEvent> {",
+            "    const ready = this.agentEvents.shift()",
+            "    if (ready) return ready",
+            "    // Only one call waits at a time: an older call returns still_waiting, so no event is lost.",
+            "    this.wake?.()",
+            "    let wakeOf: (() => void) | undefined",
+            "    await new Promise<void>((resolve) => {",
+            "      const timer = setTimeout(done, ms)",
+            "      wakeOf = done",
+            "      function done() {",
+            "        clearTimeout(timer)"
+          ],
+          "highlight": {
+            "startLine": 196,
+            "endLine": 203
+          }
+        }
+      ]
+    },
+    {
+      "at": "2026-12-18T10:02:00.000Z",
+      "type": "hint_requested",
+      "questionId": "q1"
+    },
+    {
+      "at": "2026-12-18T10:02:10.000Z",
+      "type": "hint",
+      "questionId": "q1",
+      "text": "Look at what happens to this.wake when a second call arrives before the first one ends."
+    },
+    {
+      "at": "2026-12-18T10:04:00.000Z",
+      "type": "answered",
+      "questionId": "q1",
+      "answer": "Each call waits at most a few seconds less than the timeout and then returns still_waiting, so the agent just calls again. If a second call comes in, the first one is woken up right away and returns still_waiting, so the Answer goes to the newer call and nothing is lost."
+    },
+    {
+      "at": "2026-12-18T10:04:30.000Z",
+      "type": "feedback",
+      "questionId": "q1",
+      "feedback": {
+        "verdict": "good",
+        "good": [
+          "Explains the polling loop and why it stays under the timeout",
+          "Gets the overlap case right: the older wait is released, no event is lost"
+        ],
+        "missing": [
+          "Events that arrive while nobody waits are queued, and the next call returns them at once"
+        ],
+        "excerpts": [],
+        "strongAnswer": "A wait never blocks longer than about 45s, under the ~60s cut-off of Codex and the Cursor CLI. It returns the next queued event, or still_waiting, and the agent loops. Only one wait is live: a new call first wakes the old one, which returns still_waiting. Events are queued, so one that arrives between calls is returned by the next call straight away."
+      }
+    },
+    {
+      "at": "2026-12-18T10:05:00.000Z",
+      "type": "question",
+      "id": "q2",
+      "number": 2,
+      "topic": "Which code may be shown",
+      "text": "Your users point CodeBroil at private repos. What stops a secret from ending up on screen or in a saved record, and where could that still fail?",
+      "excerpts": [
+        {
+          "file": "packages/cli/src/excerpt.ts",
+          "firstLine": 43,
+          "lines": [
+            " * The Project-relative path of a file CodeBroil may show: inside the Project,",
+            " * existing, not secret-looking and not gitignored. Throws CitationError otherwise.",
+            " */",
+            "export async function allowedFile(root: string, file: string): Promise<string> {",
+            "  const rel = projectPath(root, file)",
+            "  if (looksSecret(rel)) {",
+            "    throw new CitationError(`${file} looks like it holds secrets; CodeBroil never shows such files`)",
+            "  }",
+            "  const info = await stat(resolve(root, rel)).catch(() => undefined)",
+            "  if (!info?.isFile()) throw new CitationError(`${file} does not exist; use an existing file`)",
+            "  if (await isGitIgnored(root, rel)) {",
+            "    throw new CitationError(`${file} is ignored by git; CodeBroil never shows ignored files`)",
+            "  }",
+            "  return rel",
+            "}",
+            "",
+            "/** Throws unless every Topic file may be shown. Returns the normalised paths. */",
+            "export async function checkTopicFiles(root: string, files: string[]): Promise<string[]> {",
+            "  const out: string[] = []"
+          ],
+          "highlight": {
+            "startLine": 46,
+            "endLine": 58
+          }
+        }
+      ]
+    },
+    {
+      "at": "2026-12-18T10:07:00.000Z",
+      "type": "answered",
+      "questionId": "q2",
+      "answer": "It checks the file name against a list of secret patterns like .env and .pem, and it asks git whether the file is ignored. If either is true it refuses to show it."
+    },
+    {
+      "at": "2026-12-18T10:07:30.000Z",
+      "type": "feedback",
+      "questionId": "q2",
+      "feedback": {
+        "verdict": "partly_right",
+        "good": ["Names both checks: secret-looking names and git check-ignore"],
+        "missing": [
+          "The order: inside the Project first, so ../ paths are refused before anything is read",
+          "Where it can still fail: a secret inside an ordinary file, e.g. a key pasted into config.ts"
+        ],
+        "excerpts": [
+          {
+            "file": "packages/cli/src/excerpt.ts",
+            "firstLine": 18,
+            "lines": [
+              "}",
+              "",
+              "/** Files that usually hold secrets. They are never cited, whatever .gitignore says. */",
+              "const SECRET_NAMES = [",
+              "  /^\\.env(\\..*)?$/,",
+              "  /\\.(pem|key|p12|pfx|jks|keystore)$/i,",
+              "  /^id_(rsa|dsa|ecdsa|ed25519)(\\.pub)?$/,",
+              "  /^\\.(npmrc|netrc|pgpass)$/,",
+              "  /^credentials(\\.json)?$/i,",
+              "  /secrets?\\.(json|ya?ml|toml)$/i,",
+              "]",
+              "",
+              "export function looksSecret(file: string): boolean {",
+              "  const name = basename(file)"
+            ],
+            "highlight": {
+              "startLine": 21,
+              "endLine": 28
+            }
+          }
+        ],
+        "strongAnswer": "Every cited file passes three gates before a byte is read: it must resolve inside the Project, its name must not look like a secret (.env, keys, certificates, credentials), and git must not ignore it. Only cited lines plus a little context are stored, never whole files. The gap: a secret hard-coded in an ordinary source file passes all three, so the name and ignore checks reduce risk but are not a secret scanner."
+      }
+    },
+    {
+      "at": "2026-12-18T10:08:00.000Z",
+      "type": "question",
+      "id": "q3",
+      "number": 3,
+      "topic": "Where records are kept",
+      "text": "Two clones of the same repo, one over SSH and one over HTTPS with a token in the URL. Do their Interviews end up in the same history, and is the token safe?",
+      "excerpts": [
+        {
+          "file": "packages/cli/src/store.ts",
+          "firstLine": 25,
+          "lines": [
+            " * One name for a git remote whatever its form: SSH and HTTPS give the same key,",
+            " * and credentials never survive. `git@github.com:me/app.git` \u2192 `github.com/me/app`.",
+            " */",
+            "export function normalizeRemote(url: string): string {",
+            "  let host: string",
+            "  let path: string",
+            "  const scp = /^(?:[^@/]+@)?([^:/]+):(?!\\/\\/)(.+)$/.exec(url)",
+            "  if (scp?.[1] && scp[2] && !/^[a-z]+:\\/\\//i.test(url)) {",
+            "    host = scp[1]",
+            "    path = scp[2]",
+            "  } else {",
+            "    try {",
+            "      const u = new URL(url)",
+            "      host = u.hostname"
+          ],
+          "highlight": {
+            "startLine": 28,
+            "endLine": 35
+          }
+        }
+      ]
+    },
+    {
+      "at": "2026-12-18T10:09:00.000Z",
+      "type": "skipped",
+      "questionId": "q3"
+    },
+    {
+      "at": "2026-12-18T10:09:20.000Z",
+      "type": "feedback",
+      "questionId": "q3",
+      "feedback": {
+        "good": [],
+        "missing": [],
+        "excerpts": [],
+        "strongAnswer": "Yes, both reduce to the same key, host plus path without .git, for example github.com/me/app. The SCP-style SSH form and URL forms are parsed separately, and only the host name and path are kept, so a user:token part is dropped before the key is ever written to disk."
+      }
+    },
+    {
+      "at": "2026-12-18T10:09:25.000Z",
+      "type": "ended",
+      "reason": "completed"
+    },
+    {
+      "at": "2026-12-18T10:10:00.000Z",
+      "type": "advice",
+      "items": [
+        {
+          "topic": "Where records are kept",
+          "text": "Trace normalizeRemote with an SSH URL and an HTTPS URL that has a token, and check what is written to disk.",
+          "files": ["packages/cli/src/store.ts"]
+        },
+        {
+          "topic": "Which code may be shown",
+          "text": "Read allowedFile in order and think of one secret it would miss.",
+          "files": ["packages/cli/src/excerpt.ts"]
+        }
+      ]
+    }
+  ]
+}

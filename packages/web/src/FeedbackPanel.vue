@@ -3,16 +3,16 @@ import type { FeedbackView } from '@codebroil/shared'
 import { ref, watch } from 'vue'
 import CodeView from './CodeView.vue'
 
-const props = defineProps<{ feedback: FeedbackView }>()
+const props = defineProps<{ feedback: FeedbackView; reveal?: boolean }>()
 
 const VERDICT_LABEL = { good: 'Good', partly_right: 'Partly right', weak: 'Weak' } as const
 
 // The Strong answer stays hidden until the user asks, so they think first.
-const shown = ref(false)
+const shown = ref(props.reveal === true)
 watch(
   () => props.feedback,
   () => {
-    shown.value = false
+    shown.value = props.reveal === true
   },
 )
 </script>
