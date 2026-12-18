@@ -148,6 +148,7 @@ export type PageStatus =
   | 'waiting_for_answer'
   | 'waiting_for_feedback'
   | 'feedback'
+  | 'ended'
 
 /** Everything the page needs to render; the page holds no state of its own. */
 export interface PageState {
@@ -164,7 +165,38 @@ export interface PageState {
   /** The user skipped this Question: its Outcome is Skipped. */
   skipped?: boolean
   feedback?: FeedbackView
+  /** One per Question that got its Outcome, in order. */
+  outcomes?: Outcome[]
+  /** Set once the Interview is over. */
+  ended?: 'completed' | 'ended_early'
+  /** The agent's Study next advice, once sent. */
+  advice?: StudyAdvice[]
 }
+
+/** How one Question ended: a Verdict, or Skipped. */
+export interface Outcome {
+  questionId: string
+  number: number
+  topic: string
+  question: string
+  verdict?: Verdict
+  skipped?: true
+  hintUsed: boolean
+}
+
+export const StudyAdvice = z.object({
+  topic: z.string().min(1).describe('A Topic listed in Study next'),
+  text: z.string().min(1).describe('One concrete suggestion: what to read or try'),
+  files: z
+    .array(z.string().min(1))
+    .optional()
+    .describe('Project files the suggestion points at; they must exist'),
+})
+export type StudyAdvice = z.infer<typeof StudyAdvice>
+
+export const FinishInput = z.object({
+  advice: z.array(StudyAdvice).describe('One item per Study next Topic'),
+})
 
 export const QuestionRef = z.object({ questionId: z.string().min(1) })
 
@@ -180,6 +212,9 @@ export type AgentEvent =
   | { type: 'answered'; questionId: string; answer: string }
   | { type: 'hint_requested'; questionId: string }
   | { type: 'skipped'; questionId: string }
+  | { type: 'ended_early' }
   | { type: 'still_waiting' }
 
 export * from './record.js'
+
+export * from './report.js'

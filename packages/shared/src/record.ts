@@ -1,4 +1,13 @@
-import type { Audience, Excerpt, FeedbackView, PageState, QuestionCount, Topic } from './index.js'
+import type {
+  Audience,
+  Excerpt,
+  FeedbackView,
+  Outcome,
+  PageState,
+  QuestionCount,
+  StudyAdvice,
+  Topic,
+} from './index.js'
 
 /** Bump when the record format changes; readers keep accepting older versions. */
 export const SCHEMA_VERSION = 1
@@ -20,6 +29,10 @@ export type RecordEvent = { at: string } & (
   | { type: 'answered'; questionId: string; answer: string }
   | { type: 'skipped'; questionId: string }
   | { type: 'feedback'; questionId: string; feedback: FeedbackView }
+  /** The Interview is over: every Question has its Outcome, or the user ended it early. */
+  | { type: 'ended'; reason: 'completed' | 'ended_early' }
+  /** The agent's advice for Study next, sent after the end. */
+  | { type: 'advice'; items: StudyAdvice[] }
 )
 
 /** Distributes Omit over the union, so each event type keeps its own fields. */
@@ -83,8 +96,27 @@ export function applyEvent(state: PageState, e: RecordEvent): PageState {
       return { ...state, status: 'waiting_for_feedback', answer: e.answer }
     case 'skipped':
       return { ...state, status: 'waiting_for_feedback', skipped: true }
-    case 'feedback':
-      return { ...state, status: 'feedback', feedback: e.feedback }
+    case 'feedback': {
+      const q = state.question
+      const outcome: Outcome | undefined = q && {
+        questionId: q.id,
+        number: q.number,
+        topic: q.topic,
+        question: q.text,
+        ...(state.skipped ? { skipped: true } : { verdict: e.feedback.verdict }),
+        hintUsed: q.hintRequested === true,
+      }
+      return {
+        ...state,
+        status: 'feedback',
+        feedback: e.feedback,
+        outcomes: [...(state.outcomes ?? []), ...(outcome ? [outcome] : [])],
+      }
+    }
+    case 'ended':
+      return { ...state, status: 'ended', ended: e.reason }
+    case 'advice':
+      return { ...state, advice: e.items }
   }
 }
 

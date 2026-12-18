@@ -49,6 +49,16 @@ export function createPageApp(session: Session, webDir: string | undefined): Hon
     })
   }
 
+  app.post('/api/end', (c) => {
+    try {
+      session.endEarly()
+    } catch (e) {
+      if (e instanceof SessionError) return c.json({ error: e.message }, 409)
+      throw e
+    }
+    return c.json({ ok: true })
+  })
+
   app.post('/api/answer', async (c) => {
     const parsed = AnswerInput.safeParse(await c.req.json().catch(() => null))
     if (!parsed.success) return c.json({ error: 'An Answer needs questionId and some text' }, 400)

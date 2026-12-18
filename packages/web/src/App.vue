@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import type { PageState } from '@codebroil/shared'
-import { onMounted, onUnmounted, ref, watch } from 'vue'
-import { fetchState, requestHint, requestSkip, submitAnswer } from './api'
+import { buildReport, type PageState } from '@codebroil/shared'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { fetchState, requestEnd, requestHint, requestSkip, submitAnswer } from './api'
 import CodeView from './CodeView.vue'
 import FeedbackPanel from './FeedbackPanel.vue'
+import ReportView from './ReportView.vue'
 import StartScreen from './StartScreen.vue'
 import ThemeSwitcher from './ThemeSwitcher.vue'
 
@@ -44,6 +45,27 @@ async function act(action: (questionId: string) => Promise<void>) {
   }
 }
 
+const report = computed(() => buildReport(state.value))
+// After the last Feedback, the user reads it first and opens the Report when ready.
+const showReport = ref(false)
+const reportVisible = computed(
+  () =>
+    state.value.status === 'ended' &&
+    (showReport.value || state.value.ended === 'ended_early' || !state.value.feedback),
+)
+
+async function endEarly() {
+  sending.value = true
+  try {
+    await requestEnd()
+    await refresh()
+  } catch (e) {
+    error.value = (e as Error).message
+  } finally {
+    sending.value = false
+  }
+}
+
 function submit() {
   if (draft.value.trim()) return act((id) => submitAnswer(id, draft.value))
 }
@@ -67,6 +89,14 @@ onUnmounted(() => clearInterval(timer))
       <h1>CodeBroil</h1>
       <p>Waiting for your agent to start…</p>
     </section>
+
+    <template v-else-if="reportVisible">
+      <ReportView v-if="report" :report="report" :audience="state.interview?.audience" />
+      <section v-else class="empty">
+        <h1>No Report</h1>
+        <p>No Question got an Answer or a Skip, so there is nothing to report.</p>
+      </section>
+    </template>
 
     <section v-else-if="!state.question" class="empty">
       <h1>CodeBroil</h1>
@@ -119,6 +149,15 @@ onUnmounted(() => clearInterval(timer))
           </p>
           <FeedbackPanel v-if="state.feedback" :feedback="state.feedback" />
         </template>
+
+        <p v-if="state.status === 'ended'" class="next">
+          <button type="button" @click="showReport = true">See your Report</button>
+        </p>
+        <p v-else class="next">
+          <button type="button" class="secondary small" :disabled="sending" @click="endEarly">
+            End early
+          </button>
+        </p>
       </div>
     </div>
   </main>
