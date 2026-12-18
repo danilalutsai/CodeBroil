@@ -29,6 +29,9 @@ import { Session, SessionError } from './session.js'
 import { DEFAULT_MAX_TOKENS, estimateTokens } from './size.js'
 import { codebroilHome, findRecords, gitSnapshot, projectKey, RecordFile } from './store.js'
 
+/** The package version; a test keeps it equal to package.json. */
+export const VERSION = '1.0.0'
+
 /** How long one wait_for_answer call waits: under the ~60s tool timeout of Codex and Cursor CLI (ADR 0001). */
 export const DEFAULT_WAIT_MS = 45_000
 
@@ -120,7 +123,7 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
   let page: RunningPage | undefined
 
   const server = new McpServer(
-    { name: 'codebroil', version: '0.0.0' },
+    { name: 'codebroil', version: VERSION },
     { instructions: INSTRUCTIONS },
   )
 
