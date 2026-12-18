@@ -11,10 +11,12 @@
     "test": "pnpm build && vitest run",
     "lint": "biome check .",
     "format": "biome check --write .",
-    "typecheck": "pnpm -r run typecheck"
+    "typecheck": "pnpm -r run typecheck",
+    "e2e": "playwright test"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
+    "@playwright/test": "1.66.1",
     "typescript": "5.9.3",
     "vitest": "5.1.2"
   }

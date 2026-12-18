@@ -5,6 +5,7 @@ import { AnswerInput, QuestionRef, StartChoice } from '@codebroil/shared'
 import { serve } from '@hono/node-server'
 import { Hono } from 'hono'
 import { type Session, SessionError } from './session.js'
+import { listRecords, markAbandoned, readRecord } from './store.js'
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -14,10 +15,29 @@ const TYPES: Record<string, string> = {
   '.ico': 'image/x-icon',
 }
 
+/** The built page itself, with SPA fallback to index.html. */
+function serveWeb(app: Hono, webDir: string | undefined) {
+  app.get('*', async (c) => {
+    if (!webDir) return c.text('The page is not built', 404)
+    const path = normalize(c.req.path).replace(/^(\.\.[/\\])+/, '')
+    for (const candidate of [join(webDir, path), join(webDir, 'index.html')]) {
+      try {
+        const body = await readFile(candidate)
+        const type = TYPES[extname(candidate)] ?? 'application/octet-stream'
+        return c.body(body, 200, { 'content-type': type })
+      } catch {
+        // try the next candidate (SPA fallback to index.html)
+      }
+    }
+    return c.text('Not found', 404)
+  })
+}
+
 /** HTTP surface used by the page: read state, post user actions, and the built page itself. */
 export function createPageApp(session: Session, webDir: string | undefined): Hono {
   const app = new Hono()
 
+  app.get('/api/mode', (c) => c.json({ mode: 'interview' }))
   app.get('/api/state', (c) => c.json(session.getState()))
 
   app.post('/api/start', async (c) => {
@@ -71,21 +91,23 @@ export function createPageApp(session: Session, webDir: string | undefined): Hon
     return c.json({ ok: true })
   })
 
-  app.get('*', async (c) => {
-    if (!webDir) return c.text('The page is not built', 404)
-    const path = normalize(c.req.path).replace(/^(\.\.[/\\])+/, '')
-    for (const candidate of [join(webDir, path), join(webDir, 'index.html')]) {
-      try {
-        const body = await readFile(candidate)
-        const type = TYPES[extname(candidate)] ?? 'application/octet-stream'
-        return c.body(body, 200, { 'content-type': type })
-      } catch {
-        // try the next candidate (SPA fallback to index.html)
-      }
-    }
-    return c.text('Not found', 404)
-  })
+  serveWeb(app, webDir)
+  return app
+}
 
+/** The History viewer (`codebroil open`): read-only access to past records. */
+export function createHistoryApp(home: string, webDir: string | undefined): Hono {
+  const app = new Hono()
+  app.get('/api/mode', (c) => c.json({ mode: 'history' }))
+  app.get('/api/history', (c) => {
+    markAbandoned(home)
+    return c.json(listRecords(home))
+  })
+  app.get('/api/records/:dir/:file', (c) => {
+    const record = readRecord(home, `${c.req.param('dir')}/${c.req.param('file')}`)
+    return record ? c.json(record) : c.json({ error: 'No such record' }, 404)
+  })
+  serveWeb(app, webDir)
   return app
 }
 

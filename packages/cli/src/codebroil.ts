@@ -73,6 +73,7 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
         project: projectKey(options.root),
         ...gitSnapshot(options.root),
         createdAt: events[0]?.at ?? new Date().toISOString(),
+        pid: process.pid,
         events: [],
       }
       file = new RecordFile(options.home ?? codebroilHome(), record)

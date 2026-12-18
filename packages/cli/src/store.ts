@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, renameSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
-import type { InterviewRecord } from '@codebroil/shared'
+import { type InterviewRecord, type RecordSummary, stateFromEvents } from '@codebroil/shared'
 
 /** Where records live: never inside the Project (ADR 0003). */
 export function codebroilHome(): string {
@@ -83,4 +83,91 @@ export class RecordFile {
     writeFileSync(tmp, `${JSON.stringify(record, null, 2)}\n`)
     renameSync(tmp, this.path)
   }
+}
+
+function alive(pid: number | undefined): boolean {
+  if (!pid) return false
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'EPERM' // exists, owned by someone else
+  }
+}
+
+interface Found {
+  ref: string
+  path: string
+  record: InterviewRecord
+}
+
+/** Every readable record under home. Unreadable files are skipped, never fatal. */
+function findRecords(home: string): Found[] {
+  const out: Found[] = []
+  let dirs: string[] = []
+  try {
+    dirs = readdirSync(home, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => d.name)
+  } catch {
+    return out
+  }
+  for (const dir of dirs) {
+    for (const file of readdirSync(join(home, dir)).filter((f) => f.endsWith('.json'))) {
+      const path = join(home, dir, file)
+      try {
+        const record = JSON.parse(readFileSync(path, 'utf8')) as InterviewRecord
+        if (record.kind === 'interview' && Array.isArray(record.events)) {
+          out.push({ ref: `${dir}/${file}`, path, record })
+        }
+      } catch {
+        // half-written or foreign file: ignore
+      }
+    }
+  }
+  return out
+}
+
+/** Records still "in progress" whose server is gone become Abandoned. Returns how many. */
+export function markAbandoned(home: string): number {
+  let n = 0
+  for (const { path, record } of findRecords(home)) {
+    if (record.status !== 'in_progress' || alive(record.pid)) continue
+    record.status = 'abandoned'
+    const tmp = `${path}.tmp`
+    writeFileSync(tmp, `${JSON.stringify(record, null, 2)}\n`)
+    renameSync(tmp, path)
+    n++
+  }
+  return n
+}
+
+export function listRecords(home: string): RecordSummary[] {
+  return findRecords(home)
+    .map(({ ref, record }) => {
+      const state = stateFromEvents(record.events)
+      return {
+        ref,
+        id: record.id,
+        project: record.project,
+        createdAt: record.createdAt,
+        status: record.status,
+        ...(state.interview && {
+          audience: state.interview.audience,
+          count: state.interview.count,
+        }),
+        reached: state.outcomes?.length ?? 0,
+      }
+    })
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+}
+
+/** One record by its ref, or undefined if the ref is not a record file under home. */
+export function readRecord(home: string, ref: string): InterviewRecord | undefined {
+  const parts = ref.split('/')
+  if (parts.length !== 2 || parts.some((p) => !p || p === '.' || p === '..' || p.includes('\\'))) {
+    return undefined
+  }
+  if (!parts[1]?.endsWith('.json')) return undefined
+  return findRecords(home).find((f) => f.ref === ref)?.record
 }
