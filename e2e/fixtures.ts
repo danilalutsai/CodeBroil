@@ -1,0 +1,120 @@
+import { type ChildProcess, spawn } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { InterviewRecord, RecordEvent } from '@codebroil/shared'
+
+const BIN = join(import.meta.dirname, '../packages/cli/dist/main.js')
+
+const at = (minute: number) => `2026-12-18T10:${String(minute).padStart(2, '0')}:00.000Z`
+
+/** A finished Senior dev Interview: one weak Answer with a Hint, one skip, Study next advice. */
+export function sampleRecord(): InterviewRecord {
+  const excerpt = {
+    file: 'src/grading.ts',
+    firstLine: 1,
+    lines: ['export function grade(score: number) {', "  return score > 50 ? 'pass' : 'fail'", '}'],
+    highlight: { startLine: 2, endLine: 2 },
+  }
+  const events: RecordEvent[] = [
+    {
+      at: at(0),
+      type: 'setup',
+      topics: [
+        { name: 'Grading', files: ['src/grading.ts'] },
+        { name: 'Reports', files: ['src/report.ts'] },
+        { name: 'Storage', files: ['src/store.ts'] },
+        { name: 'Login', files: ['src/login.ts'] },
+      ],
+    },
+    { at: at(1), type: 'started', audience: 'senior_dev', count: 5 },
+    {
+      at: at(2),
+      type: 'question',
+      id: 'q1',
+      number: 1,
+      topic: 'Grading',
+      text: 'What happens at exactly 50?',
+      excerpts: [excerpt],
+    },
+    { at: at(3), type: 'hint_requested', questionId: 'q1' },
+    { at: at(3), type: 'hint', questionId: 'q1', text: 'Look at the comparison operator.' },
+    { at: at(4), type: 'answered', questionId: 'q1', answer: 'It passes.' },
+    {
+      at: at(5),
+      type: 'feedback',
+      questionId: 'q1',
+      feedback: {
+        verdict: 'weak',
+        good: [],
+        missing: ['50 is not greater than 50, so it fails'],
+        excerpts: [excerpt],
+        strongAnswer: 'A score of exactly 50 fails, because the check is strictly greater than.',
+      },
+    },
+    {
+      at: at(6),
+      type: 'question',
+      id: 'q2',
+      number: 2,
+      topic: 'Reports',
+      text: 'How is a report built?',
+      excerpts: [],
+    },
+    { at: at(7), type: 'skipped', questionId: 'q2' },
+    {
+      at: at(8),
+      type: 'feedback',
+      questionId: 'q2',
+      feedback: {
+        good: [],
+        missing: [],
+        excerpts: [],
+        strongAnswer: 'It collects the grades and formats them.',
+      },
+    },
+    { at: at(9), type: 'ended', reason: 'ended_early' },
+    {
+      at: at(10),
+      type: 'advice',
+      items: [{ topic: 'Grading', text: 'Re-read the boundary check.', files: ['src/grading.ts'] }],
+    },
+  ]
+  return {
+    schemaVersion: 1,
+    id: 'sample-1',
+    kind: 'interview',
+    status: 'ended_early',
+    project: 'github.com/demo/app',
+    commit: 'abc123',
+    dirty: false,
+    createdAt: at(0),
+    events,
+  }
+}
+
+export function homeWith(records: InterviewRecord[]) {
+  const home = mkdtempSync(join(tmpdir(), 'codebroil-e2e-'))
+  for (const r of records) {
+    const dir = join(home, r.project.replace(/[^a-zA-Z0-9._-]+/g, '-'))
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, `${r.id}.json`), JSON.stringify(r))
+  }
+  return { home, cleanup: () => rmSync(home, { recursive: true, force: true }) }
+}
+
+/** Runs `codebroil open` and resolves with its URL. */
+export function openHistory(home: string): Promise<{ url: string; proc: ChildProcess }> {
+  const proc = spawn(process.execPath, [BIN, 'open'], {
+    env: { ...process.env, CODEBROIL_HOME: home, CODEBROIL_NO_BROWSER: '1' },
+  })
+  return new Promise((resolve, reject) => {
+    let out = ''
+    proc.stdout?.on('data', (chunk) => {
+      out += chunk
+      const url = /http:\/\/\S+\//.exec(out)?.[0]
+      if (url) resolve({ url, proc })
+    })
+    proc.on('exit', (code) => reject(new Error(`codebroil open exited with ${code}: ${out}`)))
+  })
+}

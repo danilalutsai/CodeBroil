@@ -440,3 +440,52 @@ button.small {
   padding: 0.3rem 0.8rem;
   font-size: 0.85rem;
 }
+/* History */
+.history-project h2 {
+  font-size: 1rem;
+  font-family: ui-monospace, monospace;
+  color: var(--muted);
+  margin: 1.5rem 0 0.5rem;
+}
+.history-project ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.history-row {
+  display: grid;
+  grid-template-columns: 12rem 1fr 9rem 8rem;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  margin: 0 0 0.4rem;
+  text-align: left;
+  background: var(--surface);
+  color: var(--fg);
+  border: 1px solid var(--border);
+}
+.history-row:hover {
+  border-color: var(--border-strong);
+}
+.status {
+  justify-self: end;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.status[data-status="completed"] {
+  color: var(--good);
+}
+.status[data-status="ended_early"] {
+  color: var(--partly);
+}
+.status[data-status="abandoned"] {
+  color: var(--skipped);
+}
+.back {
+  margin: 0 0 1rem;
+}
+.past-question {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}

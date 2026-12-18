@@ -57,7 +57,62 @@ export interface InterviewRecord {
   /** Whether the working tree had uncommitted changes when the Interview started. */
   dirty: boolean
   createdAt: string
+  /** Process that writes the record; a record still in progress whose process is gone is Abandoned. */
+  pid?: number
   events: RecordEvent[]
+}
+
+/** Everything that happened to one Question, for reading a past Interview. */
+export interface QuestionHistory {
+  id: string
+  number: number
+  topic: string
+  text: string
+  excerpts: Excerpt[]
+  hint?: string
+  answer?: string
+  skipped?: boolean
+  feedback?: FeedbackView
+}
+
+export function questionsFromEvents(events: RecordEvent[]): QuestionHistory[] {
+  const list: QuestionHistory[] = []
+  const byId = new Map<string, QuestionHistory>()
+  for (const e of events) {
+    if (e.type === 'question') {
+      const q: QuestionHistory = {
+        id: e.id,
+        number: e.number,
+        topic: e.topic,
+        text: e.text,
+        excerpts: e.excerpts,
+      }
+      list.push(q)
+      byId.set(e.id, q)
+      continue
+    }
+    const q = 'questionId' in e ? byId.get(e.questionId) : undefined
+    if (!q) continue
+    if (e.type === 'hint') q.hint = e.text
+    else if (e.type === 'answered') q.answer = e.answer
+    else if (e.type === 'skipped') q.skipped = true
+    else if (e.type === 'feedback') q.feedback = e.feedback
+  }
+  return list
+}
+
+/** A past record as listed in the History viewer. */
+export interface RecordSummary {
+  /** Where to fetch it: "<project folder>/<file>". */
+  ref: string
+  id: string
+  project: string
+  createdAt: string
+  status: RecordStatus
+  audience?: Audience
+  count?: QuestionCount
+  /** Questions that got an Outcome. */
+  reached: number
 }
 
 /** Apply one event to the page state. Pure: the same events always give the same state. */
