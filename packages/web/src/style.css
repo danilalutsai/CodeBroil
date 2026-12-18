@@ -247,6 +247,15 @@ button.secondary {
   padding: 0.6rem 0.8rem;
 }
 /* Grid items default to min-width: auto, so wide code would push the column off screen. */
-.split > *, .start-grid > * { min-width: 0; }
-.question, .answer, .hint { overflow-wrap: anywhere; }
-.feedback .code { margin-top: 0.8rem; }
+.split > *,
+.start-grid > * {
+  min-width: 0;
+}
+.question,
+.answer,
+.hint {
+  overflow-wrap: anywhere;
+}
+.feedback .code {
+  margin-top: 0.8rem;
+}
