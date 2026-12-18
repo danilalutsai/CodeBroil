@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import type { AgentEvent, PageState, StartChoice, Topic } from '@codebroil/shared'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
@@ -11,7 +11,10 @@ import { createCodebroil } from '../src/codebroil.js'
 /** A throwaway git repo standing in for the user's Project. */
 export function fixtureProject(files: Record<string, string>) {
   const root = mkdtempSync(join(tmpdir(), 'codebroil-project-'))
-  for (const [name, content] of Object.entries(files)) writeFileSync(join(root, name), content)
+  for (const [name, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, name)), { recursive: true })
+    writeFileSync(join(root, name), content)
+  }
   execFileSync('git', ['init', '-q'], { cwd: root })
   return { root, cleanup: () => rmSync(root, { recursive: true, force: true }) }
 }
@@ -20,7 +23,7 @@ export function fixtureProject(files: Record<string, string>) {
  * Starts CodeBroil with a scripted agent (an MCP client calling its tools)
  * and a fake page (plain HTTP calls to the page API).
  */
-export async function startHarness(root: string, waitMs = 300) {
+export async function startHarness(root: string, waitMs = 300, maxTokens?: number) {
   const opened: string[] = []
   const home = mkdtempSync(join(tmpdir(), 'codebroil-home-'))
   const codebroil = createCodebroil({
@@ -30,6 +33,7 @@ export async function startHarness(root: string, waitMs = 300) {
       opened.push(url)
     },
     waitMs,
+    ...(maxTokens !== undefined && { maxTokens }),
   })
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
   await codebroil.server.connect(serverSide)

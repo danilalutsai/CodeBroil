@@ -62,7 +62,13 @@ export const StartInterviewInput = z.object({
     .max(8)
     .optional()
     .describe('4-8 Topics. Omit on the first call to open the page while you read the code.'),
-  focus: z.string().min(1).optional().describe('Folder or feature the Interview is limited to'),
+  focus: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      'Folder the Interview is limited to, relative to the Project root (for a feature: the folder that holds it). Required for big Projects.',
+    ),
   audience: Audience.optional().describe(
     'If the user named who should ask (e.g. "senior dev", "recruiter"), pass it on the very first call so the start screen preselects it',
   ),
