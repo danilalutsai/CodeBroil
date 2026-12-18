@@ -1,4 +1,4 @@
-import type { PageState } from '@codebroil/shared'
+import type { PageState, StartChoice } from '@codebroil/shared'
 
 /** The page's only link to the local server. Later a record file can stand in for it. */
 export async function fetchState(): Promise<PageState> {
@@ -7,14 +7,19 @@ export async function fetchState(): Promise<PageState> {
   return res.json()
 }
 
-export async function submitAnswer(questionId: string, answer: string): Promise<void> {
-  const res = await fetch('./api/answer', {
+async function post(path: string, body: unknown): Promise<void> {
+  const res = await fetch(path, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ questionId, answer }),
+    body: JSON.stringify(body),
   })
   if (!res.ok) {
-    const body = await res.json().catch(() => ({}))
-    throw new Error(body.error ?? `answer: HTTP ${res.status}`)
+    const data = await res.json().catch(() => ({}))
+    throw new Error(data.error ?? `${path}: HTTP ${res.status}`)
   }
 }
+
+export const submitAnswer = (questionId: string, answer: string) =>
+  post('./api/answer', { questionId, answer })
+
+export const submitStart = (choice: StartChoice) => post('./api/start', choice)

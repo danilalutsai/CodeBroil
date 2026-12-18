@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { AgentEvent, PageState } from '@codebroil/shared'
+import type { AgentEvent, PageState, StartChoice, Topic } from '@codebroil/shared'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
@@ -56,6 +56,14 @@ export async function startHarness(root: string, waitMs = 300) {
     async state(): Promise<PageState> {
       return (await fetch(new URL('api/state', pageUrl()))).json()
     },
+    async start(choice: unknown) {
+      const res = await fetch(new URL('api/start', pageUrl()), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(choice),
+      })
+      return { status: res.status, body: await res.json() }
+    },
     async answer(questionId: string, answer: string) {
       const res = await fetch(new URL('api/answer', pageUrl()), {
         method: 'POST',
@@ -66,7 +74,21 @@ export async function startHarness(root: string, waitMs = 300) {
     },
   }
 
+  /** Takes the Interview to its first Question: Topics declared, Start pressed, started received. */
+  async function begin(
+    topics: Topic[],
+    choice: StartChoice = { audience: 'junior_dev', count: 5 },
+  ) {
+    const started = await agent.call('start_interview', { topics })
+    if (started.isError) throw new Error(started.text)
+    await page.start(choice)
+    const event = await agent.waitForAnswer()
+    if (event.type !== 'started') throw new Error(`expected started, got ${event.type}`)
+    return event
+  }
+
   return {
+    begin,
     agent,
     page,
     opened,

@@ -10,6 +10,67 @@ export const Citation = z
   .refine((c) => c.endLine >= c.startLine, { message: 'endLine must be >= startLine' })
 export type Citation = z.infer<typeof Citation>
 
+/** Who the user is explaining to. Order is the picker order: rising depth, then Recruiter. */
+export const Audience = z.enum([
+  'non_developer',
+  'junior_dev',
+  'mid_level_dev',
+  'senior_dev',
+  'recruiter',
+])
+export type Audience = z.infer<typeof Audience>
+
+export const AUDIENCES: Record<Audience, { label: string; example: string }> = {
+  non_developer: {
+    label: 'Non-developer',
+    example: 'What does this part do for the people who use the app?',
+  },
+  junior_dev: {
+    label: 'Junior dev',
+    example: 'Walk me through what happens when the user presses Save.',
+  },
+  mid_level_dev: {
+    label: 'Mid-level dev',
+    example: 'Why did you build it this way, and how would you test it?',
+  },
+  senior_dev: {
+    label: 'Senior dev',
+    example: 'What happens if 10,000 of these run at the same moment?',
+  },
+  recruiter: {
+    label: 'Recruiter',
+    example: 'What was the hardest part, and what would you change now?',
+  },
+}
+
+export const QUESTION_COUNTS = [3, 5, 10, 25] as const
+export const QuestionCount = z.union(QUESTION_COUNTS.map((n) => z.literal(n)))
+export type QuestionCount = (typeof QUESTION_COUNTS)[number]
+export const DEFAULT_QUESTION_COUNT: QuestionCount = 5
+
+/** A named part of the code with its files, declared at the start. */
+export const Topic = z.object({
+  name: z.string().trim().min(1),
+  files: z.array(z.string().min(1)).min(1).describe('Paths relative to the Project root'),
+})
+export type Topic = z.infer<typeof Topic>
+
+export const StartInterviewInput = z.object({
+  topics: z
+    .array(Topic)
+    .min(4)
+    .max(8)
+    .optional()
+    .describe('4-8 Topics. Omit on the first call to open the page while you read the code.'),
+  focus: z.string().min(1).optional().describe('Folder or feature the Interview is limited to'),
+  audience: Audience.optional().describe('Preselect the Audience if the user named one in chat'),
+})
+export type StartInterviewInput = z.infer<typeof StartInterviewInput>
+
+/** The user's choices on the start screen. */
+export const StartChoice = z.object({ audience: Audience, count: QuestionCount })
+export type StartChoice = z.infer<typeof StartChoice>
+
 export const Verdict = z.enum(['good', 'partly_right', 'weak'])
 export type Verdict = z.infer<typeof Verdict>
 
@@ -40,11 +101,24 @@ export interface QuestionView {
   excerpts: Excerpt[]
 }
 
-export type PageStatus = 'idle' | 'waiting_for_answer' | 'waiting_for_feedback' | 'feedback'
+export type PageStatus =
+  | 'idle'
+  | 'setup'
+  | 'waiting_for_question'
+  | 'waiting_for_answer'
+  | 'waiting_for_feedback'
+  | 'feedback'
 
 /** Everything the page needs to render; the page holds no state of its own. */
 export interface PageState {
   status: PageStatus
+  /** Declared Topics; absent while the agent is still preparing them. */
+  topics?: Topic[]
+  focus?: string
+  /** Audience the agent preselected from the chat, shown on the start screen. */
+  preselectedAudience?: Audience
+  /** The user's choices, once they pressed Start. */
+  interview?: StartChoice
   question?: QuestionView
   answer?: string
   feedback?: FeedbackInput
@@ -58,4 +132,6 @@ export type AnswerInput = z.infer<typeof AnswerInput>
 
 /** What one wait_for_answer call returns. Exactly one per call. */
 export type AgentEvent =
-  { type: 'answered'; questionId: string; answer: string } | { type: 'still_waiting' }
+  | { type: 'started'; audience: Audience; count: QuestionCount; rules: string }
+  | { type: 'answered'; questionId: string; answer: string }
+  | { type: 'still_waiting' }

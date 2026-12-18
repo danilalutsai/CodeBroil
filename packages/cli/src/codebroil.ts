@@ -1,7 +1,8 @@
-import { AskQuestionInput, FeedbackInput } from '@codebroil/shared'
+import { AskQuestionInput, FeedbackInput, StartInterviewInput } from '@codebroil/shared'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
-import { CitationError, readExcerpt } from './excerpt.js'
+import { rulesFor } from './audiences.js'
+import { CitationError, checkTopicFiles, readExcerpt } from './excerpt.js'
 import { createPageApp, type RunningPage, startPageServer } from './page-server.js'
 import { Session, SessionError } from './session.js'
 
@@ -20,19 +21,24 @@ export interface CodebroilOptions {
 
 export interface Codebroil {
   server: McpServer
-  /** URL of the page, once the first Question has started it. */
+  /** URL of the page, once start_interview has opened it. */
   pageUrl(): string | undefined
   close(): Promise<void>
 }
 
-const INSTRUCTIONS = `CodeBroil interviews the user about their own code. Use it when the user asks to be interviewed on, or quizzed about, their code.
-Flow: call ask_question with a Question and the lines it is about. Then call wait_for_answer repeatedly until it returns an answered event; "still_waiting" means the user is still typing, so call it again. There is no time limit. Grade the Answer on whether it is correct and on point, never on its length, then call show_feedback.`
+const INSTRUCTIONS = `CodeBroil interviews the user about their own code. Use it when the user asks to be interviewed on, quizzed about, or to practise explaining their code. If the request is unclear, ask the user in chat before starting.
+Flow:
+1. Call start_interview right away, without topics, so the user can pick an Audience and a Question count while you read the code. Pass audience if the user named one in chat.
+2. Read the code, then call start_interview again with 4-8 Topics (a name and its files each).
+3. Call wait_for_answer until it returns a started event. It carries the chosen Audience, the Question count and the rules to follow.
+4. For each Question: call ask_question, then wait_for_answer until it returns an answered event, then show_feedback.
+"still_waiting" only means the user is not done yet: call wait_for_answer again. There is no time limit.`
 
 const text = (t: string): CallToolResult => ({ content: [{ type: 'text', text: t }] })
 const error = (t: string): CallToolResult => ({ ...text(t), isError: true })
 
 export function createCodebroil(options: CodebroilOptions): Codebroil {
-  const session = new Session()
+  const session = new Session(rulesFor)
   const waitMs = options.waitMs ?? DEFAULT_WAIT_MS
   let page: RunningPage | undefined
 
@@ -47,6 +53,34 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
     await options.openBrowser(page.url)
     return page.url
   }
+
+  server.registerTool(
+    'start_interview',
+    {
+      description:
+        'Open the start screen in the browser, where the user picks an Audience and a Question count. Call it first without topics, then again with 4-8 Topics once you have read the code; you may re-declare Topics until the user presses Start.',
+      inputSchema: StartInterviewInput.shape,
+    },
+    async ({ topics, focus, audience }) => {
+      try {
+        if (topics) {
+          const names = topics.map((t) => t.name.toLowerCase())
+          if (new Set(names).size !== names.length) return error('Topic names must be unique')
+          for (const t of topics) await checkTopicFiles(options.root, t.files)
+        }
+        session.setUp(topics, focus, audience)
+        const url = await ensurePage()
+        return text(
+          topics
+            ? `Topics shown at ${url}. Now call wait_for_answer until it returns a started event.`
+            : `Start screen open at ${url}. Read the code, then call start_interview again with 4-8 Topics.`,
+        )
+      } catch (e) {
+        if (e instanceof CitationError || e instanceof SessionError) return error(e.message)
+        throw e
+      }
+    },
+  )
 
   server.registerTool(
     'ask_question',
@@ -78,10 +112,11 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
     },
     async () => {
       const event = await session.waitForEvent(waitMs)
-      const next =
-        event.type === 'still_waiting'
-          ? 'The user is still answering. Call wait_for_answer again.'
-          : 'Grade the Answer, then call show_feedback.'
+      const next = {
+        still_waiting: 'The user is not done yet. Call wait_for_answer again.',
+        started: 'Follow these rules for the whole Interview. Now call ask_question.',
+        answered: 'Grade the Answer, then call show_feedback.',
+      }[event.type]
       return text(`${JSON.stringify(event)}\n${next}`)
     },
   )

@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { fixtureProject, startHarness } from './harness.js'
 
+const TOPICS = ['Averages', 'Totals', 'Counting', 'Rounding'].map((name) => ({
+  name,
+  files: ['grading.ts'],
+}))
+
 const SOURCE = Array.from({ length: 20 }, (_, i) => `const line${i + 1} = ${i + 1}`).join('\n')
 
 describe('one Question, start to finish', () => {
@@ -10,6 +15,7 @@ describe('one Question, start to finish', () => {
   beforeEach(async () => {
     project = fixtureProject({ 'grading.ts': `${SOURCE}\n` })
     h = await startHarness(project.root)
+    await h.begin(TOPICS)
   })
   afterEach(async () => {
     await h.close()
@@ -23,7 +29,7 @@ describe('one Question, start to finish', () => {
     })
     expect(asked.isError).toBe(false)
     expect(asked.text).toContain('call wait_for_answer')
-    expect(h.opened).toHaveLength(1)
+    expect(h.opened).toHaveLength(1) // opened once, by start_interview
 
     const shown = await h.page.state()
     expect(shown.status).toBe('waiting_for_answer')

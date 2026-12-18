@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import { isAbsolute, relative, resolve } from 'node:path'
 import type { Citation, Excerpt } from '@codebroil/shared'
 
@@ -7,20 +7,33 @@ const CONTEXT_LINES = 3
 
 export class CitationError extends Error {}
 
+/** The path relative to the Project root; throws if it points outside the Project. */
+export function projectPath(root: string, file: string): string {
+  const rel = relative(root, resolve(root, file))
+  if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) {
+    throw new CitationError(`${file} is outside the Project; use files inside it`)
+  }
+  return rel
+}
+
+/** Throws unless every Topic file exists inside the Project. */
+export async function checkTopicFiles(root: string, files: string[]): Promise<void> {
+  for (const file of files) {
+    const rel = projectPath(root, file)
+    const info = await stat(resolve(root, rel)).catch(() => undefined)
+    if (!info?.isFile()) throw new CitationError(`${file} does not exist; list existing files`)
+  }
+}
+
 /**
  * Read the cited lines (plus a little context) from a file inside the Project.
  * Throws CitationError with an agent-readable message when the citation is wrong.
  */
 export async function readExcerpt(root: string, citation: Citation): Promise<Excerpt> {
-  const path = resolve(root, citation.file)
-  const rel = relative(root, path)
-  if (rel.startsWith('..') || isAbsolute(rel)) {
-    throw new CitationError(`${citation.file} is outside the Project; cite files inside it`)
-  }
-
+  const rel = projectPath(root, citation.file)
   let text: string
   try {
-    text = await readFile(path, 'utf8')
+    text = await readFile(resolve(root, rel), 'utf8')
   } catch {
     throw new CitationError(`${citation.file} does not exist; cite an existing file`)
   }
