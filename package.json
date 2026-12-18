@@ -7,6 +7,7 @@
     "node": ">=22"
   },
   "scripts": {
+    "dev": "pnpm --filter @codebroil/web dev",
     "build": "pnpm --filter @codebroil/web build && pnpm --filter @codebroil/web build:site && pnpm --filter codebroil build",
     "test": "pnpm build && vitest run",
     "lint": "biome check .",

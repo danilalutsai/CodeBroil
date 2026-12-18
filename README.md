@@ -91,3 +91,5 @@ pnpm --filter @codebroil/web build:site   # the public site, in packages/web/dis
 ```
 
 To try a local build, register `node /absolute/path/to/CodeBroil/packages/cli/dist/main.js` with your agent instead of `npx -y codebroil`.
+
+To work on the public site with hot reload: `pnpm dev` (or `bun run dev`). It opens http://localhost:5173/site.html.
