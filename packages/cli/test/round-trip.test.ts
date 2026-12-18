@@ -57,11 +57,21 @@ describe('one Question, start to finish', () => {
     })
     expect((await h.page.state()).status).toBe('waiting_for_feedback')
 
-    const fed = await h.agent.call('show_feedback', { verdict: 'good', text: 'Correct and short.' })
+    const fed = await h.agent.call('show_feedback', {
+      verdict: 'good',
+      good: ['Correct and short.'],
+      strongAnswer: 'It sets line10 to 10.',
+    })
     expect(fed.isError).toBe(false)
     const final = await h.page.state()
     expect(final.status).toBe('feedback')
-    expect(final.feedback).toEqual({ verdict: 'good', text: 'Correct and short.' })
+    expect(final.feedback).toEqual({
+      verdict: 'good',
+      good: ['Correct and short.'],
+      missing: [],
+      excerpts: [],
+      strongAnswer: 'It sets line10 to 10.',
+    })
   })
 
   it('delivers an Answer submitted while the agent is already waiting', async () => {
@@ -118,7 +128,7 @@ describe('one Question, start to finish', () => {
       question: 'Why?',
       citations: [{ file: 'grading.ts', startLine: 1, endLine: 1 }],
     })
-    const fed = await h.agent.call('show_feedback', { verdict: 'weak', text: 'Too early.' })
+    const fed = await h.agent.call('show_feedback', { verdict: 'weak', strongAnswer: 'Too early.' })
     expect(fed.isError).toBe(true)
   })
 

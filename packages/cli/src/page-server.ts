@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import type { AddressInfo } from 'node:net'
 import { extname, join, normalize } from 'node:path'
-import { AnswerInput, StartChoice } from '@codebroil/shared'
+import { AnswerInput, QuestionRef, StartChoice } from '@codebroil/shared'
 import { serve } from '@hono/node-server'
 import { Hono } from 'hono'
 import { type Session, SessionError } from './session.js'
@@ -31,6 +31,23 @@ export function createPageApp(session: Session, webDir: string | undefined): Hon
     }
     return c.json({ ok: true })
   })
+
+  for (const [path, act] of [
+    ['/api/skip', (id: string) => session.skip(id)],
+    ['/api/hint', (id: string) => session.requestHint(id)],
+  ] as const) {
+    app.post(path, async (c) => {
+      const parsed = QuestionRef.safeParse(await c.req.json().catch(() => null))
+      if (!parsed.success) return c.json({ error: 'questionId is required' }, 400)
+      try {
+        act(parsed.data.questionId)
+      } catch (e) {
+        if (e instanceof SessionError) return c.json({ error: e.message }, 409)
+        throw e
+      }
+      return c.json({ ok: true })
+    })
+  }
 
   app.post('/api/answer', async (c) => {
     const parsed = AnswerInput.safeParse(await c.req.json().catch(() => null))

@@ -64,6 +64,22 @@ export async function startHarness(root: string, waitMs = 300) {
       })
       return { status: res.status, body: await res.json() }
     },
+    async skip(questionId: string) {
+      const res = await fetch(new URL('api/skip', pageUrl()), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ questionId }),
+      })
+      return { status: res.status, body: await res.json() }
+    },
+    async hint(questionId: string) {
+      const res = await fetch(new URL('api/hint', pageUrl()), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ questionId }),
+      })
+      return { status: res.status, body: await res.json() }
+    },
     async answer(questionId: string, answer: string) {
       const res = await fetch(new URL('api/answer', pageUrl()), {
         method: 'POST',

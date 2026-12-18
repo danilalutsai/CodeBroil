@@ -83,11 +83,42 @@ export const AskQuestionInput = z.object({
 })
 export type AskQuestionInput = z.infer<typeof AskQuestionInput>
 
+/** From the agent. After an Answer: everything. After a Skip: only strongAnswer. */
 export const FeedbackInput = z.object({
-  verdict: Verdict,
-  text: z.string().min(1),
+  verdict: Verdict.optional().describe('Required after an Answer; omit after a Skip'),
+  good: z.array(z.string().min(1)).optional().describe('What the Answer got right'),
+  missing: z.array(z.string().min(1)).optional().describe('What the Answer missed or got wrong'),
+  citations: z
+    .array(Citation)
+    .optional()
+    .describe("Lines the Feedback refers to; files of the Question's Topic"),
+  strongAnswer: z
+    .string()
+    .min(1)
+    .describe(
+      'A model Answer pitched at the Audience, within its word limit. Hidden until the user asks.',
+    ),
 })
 export type FeedbackInput = z.infer<typeof FeedbackInput>
+
+export const HintInput = z.object({
+  text: z.string().min(1).describe('At most 40 words, pitched at the Audience'),
+})
+
+/** Feedback as the page shows it. */
+export interface FeedbackView {
+  /** Absent after a Skip. */
+  verdict?: Verdict
+  good: string[]
+  missing: string[]
+  excerpts: Excerpt[]
+  strongAnswer: string
+}
+
+/** Count words the way limits are enforced. */
+export function wordCount(text: string): number {
+  return text.trim().split(/\s+/).filter(Boolean).length
+}
 
 /** The cited lines plus a little context, as stored and shown. Never a whole file. */
 export interface Excerpt {
@@ -105,6 +136,9 @@ export interface QuestionView {
   topic: string
   text: string
   excerpts: Excerpt[]
+  /** The user asked for the one Hint; text arrives when the agent sends it. */
+  hintRequested?: boolean
+  hint?: string
 }
 
 export type PageStatus =
@@ -127,8 +161,12 @@ export interface PageState {
   interview?: StartChoice
   question?: QuestionView
   answer?: string
-  feedback?: FeedbackInput
+  /** The user skipped this Question: its Outcome is Skipped. */
+  skipped?: boolean
+  feedback?: FeedbackView
 }
+
+export const QuestionRef = z.object({ questionId: z.string().min(1) })
 
 export const AnswerInput = z.object({
   questionId: z.string().min(1),
@@ -140,4 +178,6 @@ export type AnswerInput = z.infer<typeof AnswerInput>
 export type AgentEvent =
   | { type: 'started'; audience: Audience; count: QuestionCount; rules: string }
   | { type: 'answered'; questionId: string; answer: string }
+  | { type: 'hint_requested'; questionId: string }
+  | { type: 'skipped'; questionId: string }
   | { type: 'still_waiting' }

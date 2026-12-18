@@ -4,7 +4,7 @@ import type {
   AnswerInput,
   Audience,
   Excerpt,
-  FeedbackInput,
+  FeedbackView,
   PageState,
   StartChoice,
   Topic,
@@ -82,7 +82,7 @@ export class Session {
     }
     const id = randomUUID()
     const number = (this.state.question?.number ?? 0) + 1
-    const { answer: _a, feedback: _f, ...rest } = this.state
+    const { answer: _a, feedback: _f, skipped: _s, ...rest } = this.state
     this.state = {
       ...rest,
       status: 'waiting_for_answer',
@@ -91,20 +91,62 @@ export class Session {
     return id
   }
 
-  /** From the page. The first Answer for a Question wins; later ones are rejected. */
-  submitAnswer({ questionId, answer }: AnswerInput): void {
+  /** The open Question the page refers to, or an error if it moved on. */
+  private openQuestion(questionId: string) {
     const { question, status } = this.state
     if (!question || question.id !== questionId) {
       throw new SessionError('That Question is no longer current')
     }
     if (status !== 'waiting_for_answer') throw new SessionError('This Question is already answered')
+    return question
+  }
+
+  /** From the page. The first Answer (or Skip) for a Question wins; later ones are rejected. */
+  submitAnswer({ questionId, answer }: AnswerInput): void {
+    this.openQuestion(questionId)
     this.state = { ...this.state, status: 'waiting_for_feedback', answer }
     this.push({ type: 'answered', questionId, answer })
   }
 
-  showFeedback(feedback: FeedbackInput): void {
+  /** From the page: the user declines to answer. The Outcome is Skipped, not a weak Verdict. */
+  skip(questionId: string): void {
+    this.openQuestion(questionId)
+    this.state = { ...this.state, status: 'waiting_for_feedback', skipped: true }
+    this.push({ type: 'skipped', questionId })
+  }
+
+  /** From the page: one Hint per Question. */
+  requestHint(questionId: string): void {
+    const question = this.openQuestion(questionId)
+    if (question.hintRequested) throw new SessionError('Only one Hint per Question')
+    this.state = { ...this.state, question: { ...question, hintRequested: true } }
+    this.push({ type: 'hint_requested', questionId })
+  }
+
+  /** From the agent, answering hint_requested. */
+  showHint(text: string): void {
+    const { question, status } = this.state
+    if (
+      !question?.hintRequested ||
+      question.hint !== undefined ||
+      status !== 'waiting_for_answer'
+    ) {
+      throw new SessionError(
+        'The user has not asked for a Hint on the open Question (or already got one); only send a Hint after a hint_requested event',
+      )
+    }
+    this.state = { ...this.state, question: { ...question, hint: text } }
+  }
+
+  /** Whether the open Question was skipped; undefined if no Question waits for Feedback. */
+  awaitingFeedback(): { skipped: boolean } | undefined {
+    if (this.state.status !== 'waiting_for_feedback') return undefined
+    return { skipped: this.state.skipped === true }
+  }
+
+  showFeedback(feedback: FeedbackView): void {
     if (this.state.status !== 'waiting_for_feedback') {
-      throw new SessionError('There is no answered Question waiting for Feedback')
+      throw new SessionError('There is no answered or skipped Question waiting for Feedback')
     }
     this.state = { ...this.state, status: 'feedback', feedback }
   }

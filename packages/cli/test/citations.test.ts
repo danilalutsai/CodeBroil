@@ -77,7 +77,7 @@ describe('Questions about the right code', () => {
 
     await h.page.answer(first.question?.id ?? '', 'An answer')
     await h.agent.waitForAnswer()
-    await h.agent.call('show_feedback', { verdict: 'good', text: 'Fine.' })
+    await h.agent.call('show_feedback', { verdict: 'good', strongAnswer: 'Fine.' })
 
     await ask('Reports', 'report.ts')
     expect((await h.page.state()).question).toMatchObject({ number: 2, topic: 'Reports' })

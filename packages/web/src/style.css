@@ -216,3 +216,46 @@ legend {
   background: #ececec;
   color: #333;
 }
+.actions {
+  display: flex;
+  gap: 0.5rem;
+}
+button.secondary {
+  background: #fff;
+  color: #1d1d1f;
+  border: 1px solid #bbb;
+}
+.hint {
+  background: #eef5ff;
+  border-radius: 6px;
+  padding: 0.6rem 0.8rem;
+}
+.feedback[data-verdict="skipped"] {
+  border-color: #8a8a8a;
+}
+.feedback h4 {
+  margin: 0.8rem 0 0.3rem;
+}
+.feedback ul {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+.strong {
+  white-space: pre-wrap;
+  background: #f3faf5;
+  border-radius: 6px;
+  padding: 0.6rem 0.8rem;
+}
+/* Grid items default to min-width: auto, so wide code would push the column off screen. */
+.split > *,
+.start-grid > * {
+  min-width: 0;
+}
+.question,
+.answer,
+.hint {
+  overflow-wrap: anywhere;
+}
+.feedback .code {
+  margin-top: 0.8rem;
+}

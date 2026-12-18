@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import type { PageState } from '@codebroil/shared'
 import { onMounted, onUnmounted, ref, watch } from 'vue'
-import { fetchState, submitAnswer } from './api'
+import { fetchState, requestHint, requestSkip, submitAnswer } from './api'
 import CodeView from './CodeView.vue'
+import FeedbackPanel from './FeedbackPanel.vue'
 import StartScreen from './StartScreen.vue'
-
-const VERDICT_LABEL = { good: 'Good', partly_right: 'Partly right', weak: 'Weak' } as const
 
 const state = ref<PageState>({ status: 'idle' })
 const draft = ref('')
@@ -29,18 +28,23 @@ watch(
   },
 )
 
-async function submit() {
+/** Run a page action on the open Question, then refresh. */
+async function act(action: (questionId: string) => Promise<void>) {
   const q = state.value.question
-  if (!q || !draft.value.trim()) return
+  if (!q) return
   sending.value = true
   try {
-    await submitAnswer(q.id, draft.value)
+    await action(q.id)
     await refresh()
   } catch (e) {
     error.value = (e as Error).message
   } finally {
     sending.value = false
   }
+}
+
+function submit() {
+  if (draft.value.trim()) return act((id) => submitAnswer(id, draft.value))
 }
 
 let timer: ReturnType<typeof setInterval> | undefined
@@ -81,20 +85,37 @@ onUnmounted(() => clearInterval(timer))
         <h2>Question</h2>
         <p class="question">{{ state.question.text }}</p>
 
+        <p v-if="state.question.hint" class="hint"><strong>Hint:</strong> {{ state.question.hint }}</p>
+        <p v-else-if="state.question.hintRequested" class="muted">Your agent is writing a Hint…</p>
+
         <form v-if="state.status === 'waiting_for_answer'" @submit.prevent="submit">
           <label for="answer">Your Answer</label>
           <textarea id="answer" v-model="draft" rows="10" placeholder="Explain it in your own words" />
-          <button type="submit" :disabled="sending || !draft.trim()">Submit</button>
+          <div class="actions">
+            <button type="submit" :disabled="sending || !draft.trim()">Submit</button>
+            <button
+              type="button"
+              class="secondary"
+              :disabled="sending || state.question.hintRequested"
+              @click="act(requestHint)"
+            >
+              Hint
+            </button>
+            <button type="button" class="secondary" :disabled="sending" @click="act(requestSkip)">
+              Skip
+            </button>
+          </div>
         </form>
 
         <template v-else>
-          <h3>Your Answer</h3>
-          <p class="answer">{{ state.answer }}</p>
-          <p v-if="state.status === 'waiting_for_feedback'" class="muted">Your agent is grading…</p>
-          <section v-if="state.feedback" class="feedback" :data-verdict="state.feedback.verdict">
-            <h3>Verdict: {{ VERDICT_LABEL[state.feedback.verdict] }}</h3>
-            <p>{{ state.feedback.text }}</p>
-          </section>
+          <template v-if="!state.skipped">
+            <h3>Your Answer</h3>
+            <p class="answer">{{ state.answer }}</p>
+          </template>
+          <p v-if="state.status === 'waiting_for_feedback'" class="muted">
+            {{ state.skipped ? 'Skipped. Your agent is writing a strong answer…' : 'Your agent is grading…' }}
+          </p>
+          <FeedbackPanel v-if="state.feedback" :feedback="state.feedback" />
         </template>
       </div>
     </div>
