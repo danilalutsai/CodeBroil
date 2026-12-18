@@ -5,7 +5,7 @@ CodeBroil runs a mock **Interview** about the user's own code, so developers can
 ## Interview
 
 **Interview**:
-One sitting in which the user is asked, in the voice of one **Audience**, a fixed number of **Questions** (3, 5 or 10) about a **Project**, in English. It can end early, at the user's request; one that stops without finishing is **Abandoned**.
+One sitting in which the user is asked, in the voice of one **Audience**, a fixed number of **Questions** (3, 5, 10 or 25) about a **Project**, in English. It can end early, at the user's request; one that stops without finishing is **Abandoned**.
 _Avoid_: Session, quiz
 
 **Audience**:
@@ -47,7 +47,7 @@ One prompt, in the voice of the **Interview**'s **Audience**, about specific lin
 The user's typed reply to a **Question**.
 
 **Hint**:
-A single nudge, pitched at the **Interview**'s **Audience**, that the user may request once per **Question**. Using it caps the **Verdict** at partly right; the uncapped **Verdict** is kept too.
+A single nudge, pitched at the **Interview**'s **Audience**, that the user may request once per **Question**. It only helps: it never changes the **Verdict**.
 
 **Recap**:
 A written explanation of a **Project** or its **Focus**, split by **Topics**, pitched for one **Audience**. Each **Topic** part has an explanation, cited excerpts and **Key terms**.
