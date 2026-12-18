@@ -1,9 +1,13 @@
+import { randomUUID } from 'node:crypto'
 import {
   AskQuestionInput,
   type Citation,
   type Excerpt,
   FeedbackInput,
   HintInput,
+  type InterviewRecord,
+  type RecordEvent,
+  SCHEMA_VERSION,
   StartInterviewInput,
   type Topic,
   wordCount,
@@ -14,6 +18,7 @@ import { HINT_WORD_LIMIT, rulesFor, WORD_LIMIT } from './audiences.js'
 import { CitationError, checkTopicFiles, readExcerpt } from './excerpt.js'
 import { createPageApp, type RunningPage, startPageServer } from './page-server.js'
 import { Session, SessionError } from './session.js'
+import { codebroilHome, gitSnapshot, projectKey, RecordFile } from './store.js'
 
 /** How long one wait_for_answer call waits: under the ~60s tool timeout of Codex and Cursor CLI (ADR 0001). */
 export const DEFAULT_WAIT_MS = 45_000
@@ -26,12 +31,16 @@ export interface CodebroilOptions {
   /** Opens the page for the user. Tests pass a no-op. */
   openBrowser: (url: string) => unknown
   waitMs?: number
+  /** Where Interview records are saved; defaults to ~/.codebroil. */
+  home?: string
 }
 
 export interface Codebroil {
   server: McpServer
   /** URL of the page, once start_interview has opened it. */
   pageUrl(): string | undefined
+  /** Path of the Interview record, once the Interview has begun. */
+  recordPath(): string | undefined
   close(): Promise<void>
 }
 
@@ -41,13 +50,34 @@ Flow:
 2. Read the code, then call start_interview again with 4-8 Topics (a name and its files each).
 3. Call wait_for_answer until it returns a started event. It carries the chosen Audience, the Question count and the rules to follow.
 4. For each Question: call ask_question, then wait_for_answer until it returns an answered event, then show_feedback.
-"still_waiting" only means the user is not done yet: call wait_for_answer again. There is no time limit.`
+"still_waiting" only means the user is not done yet: call wait_for_answer again. There is no time limit.
+If the user closed the page, call open_page.`
 
 const text = (t: string): CallToolResult => ({ content: [{ type: 'text', text: t }] })
 const error = (t: string): CallToolResult => ({ ...text(t), isError: true })
 
 export function createCodebroil(options: CodebroilOptions): Codebroil {
-  const session = new Session(rulesFor)
+  let file: RecordFile | undefined
+  let record: InterviewRecord | undefined
+  // Save the record after every event; it is created with the first one.
+  function save(events: RecordEvent[]) {
+    if (!record) {
+      record = {
+        schemaVersion: SCHEMA_VERSION,
+        id: randomUUID(),
+        kind: 'interview',
+        status: 'in_progress',
+        project: projectKey(options.root),
+        ...gitSnapshot(options.root),
+        createdAt: events[0]?.at ?? new Date().toISOString(),
+        events: [],
+      }
+      file = new RecordFile(options.home ?? codebroilHome(), record)
+    }
+    record.events = [...events]
+    file?.write(record)
+  }
+  const session = new Session(rulesFor, save)
   const waitMs = options.waitMs ?? DEFAULT_WAIT_MS
   let page: RunningPage | undefined
 
@@ -154,6 +184,20 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
   )
 
   server.registerTool(
+    'open_page',
+    {
+      description:
+        'Open the CodeBroil page in the browser again, e.g. when the user closed the tab. The Interview continues where it was.',
+      inputSchema: {},
+    },
+    async () => {
+      if (!page) return error('There is no Interview page yet: call start_interview first')
+      await options.openBrowser(page.url)
+      return text(`Page opened again at ${page.url}.`)
+    },
+  )
+
+  server.registerTool(
     'show_hint',
     {
       description: `Show the one Hint the user asked for (after a hint_requested event). At most ${HINT_WORD_LIMIT} words, pitched at the Audience. It never changes the Verdict.`,
@@ -223,6 +267,7 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
   return {
     server,
     pageUrl: () => page?.url,
+    recordPath: () => file?.path,
     async close() {
       await server.close()
       await page?.close()

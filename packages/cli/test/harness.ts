@@ -22,8 +22,10 @@ export function fixtureProject(files: Record<string, string>) {
  */
 export async function startHarness(root: string, waitMs = 300) {
   const opened: string[] = []
+  const home = mkdtempSync(join(tmpdir(), 'codebroil-home-'))
   const codebroil = createCodebroil({
     root,
+    home,
     openBrowser: (url) => {
       opened.push(url)
     },
@@ -104,6 +106,8 @@ export async function startHarness(root: string, waitMs = 300) {
   }
 
   return {
+    home,
+    recordPath: () => codebroil.recordPath(),
     begin,
     agent,
     page,
@@ -111,6 +115,7 @@ export async function startHarness(root: string, waitMs = 300) {
     close: async () => {
       await client.close()
       await codebroil.close()
+      rmSync(home, { recursive: true, force: true })
     },
   }
 }
