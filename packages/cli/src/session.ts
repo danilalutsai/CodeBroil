@@ -294,8 +294,12 @@ export class Session {
     // Only one call waits at a time: an older call returns still_waiting, so no event is lost.
     this.wake?.()
     let wakeOf: (() => void) | undefined
+    let timedOut = false
     await new Promise<void>((resolve) => {
-      const timer = setTimeout(done, wait)
+      const timer = setTimeout(() => {
+        timedOut = true
+        done()
+      }, wait)
       wakeOf = done
       function done() {
         clearTimeout(timer)
@@ -307,7 +311,8 @@ export class Session {
     this.lastWait = Date.now()
     const next = this.agentEvents.shift()
     if (next) return next
-    if (f && Date.now() >= f.until) {
+    // Timers may fire a moment early: a wait that ran to the window's end closes it.
+    if (f && ((timedOut && wait < ms) || Date.now() >= f.until)) {
       f.done = true
       return { type: 'closed' }
     }
