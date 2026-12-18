@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "vite --open /site.html",
     "build": "vite build",
     "typecheck": "vue-tsc -p .",
     "build:site": "vite build --mode site && node -e \"require('fs').renameSync('dist-site/site.html','dist-site/index.html')\""
