@@ -345,3 +345,98 @@ legend {
   text-align: center;
   margin-top: 20vh;
 }
+/* Report */
+.report h2 {
+  margin-top: 2rem;
+}
+.map {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.75rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.map-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.8rem;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 6px solid var(--c, var(--border));
+}
+[data-color="green"] {
+  --c: var(--good);
+}
+[data-color="yellow"] {
+  --c: var(--partly);
+}
+[data-color="red"] {
+  --c: var(--weak);
+}
+[data-color="skipped"] {
+  --c: var(--skipped);
+}
+[data-color="grey"] {
+  --c: var(--border-strong);
+}
+.map-card[data-color="grey"] {
+  opacity: 0.7;
+}
+.map-status {
+  font-size: 0.85rem;
+  color: var(--c, var(--muted));
+  font-weight: 600;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.legend-item::before {
+  content: "";
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-right: 0.35rem;
+  border-radius: 3px;
+  background: var(--c);
+  vertical-align: -0.05rem;
+}
+.study li {
+  margin-bottom: 0.8rem;
+}
+.study li strong {
+  margin-right: 0.5rem;
+}
+.study p {
+  margin: 0.2rem 0;
+}
+.outcomes li {
+  margin-bottom: 0.5rem;
+}
+.outcome {
+  margin-left: 0.4rem;
+  font-weight: 600;
+  color: var(--c);
+}
+[data-color="good"] {
+  --c: var(--good);
+}
+[data-color="partly_right"] {
+  --c: var(--partly);
+}
+[data-color="weak"] {
+  --c: var(--weak);
+}
+.next {
+  margin-top: 1.5rem;
+}
+button.small {
+  padding: 0.3rem 0.8rem;
+  font-size: 0.85rem;
+}

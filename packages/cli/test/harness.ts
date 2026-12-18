@@ -66,6 +66,10 @@ export async function startHarness(root: string, waitMs = 300) {
       })
       return { status: res.status, body: await res.json() }
     },
+    async end() {
+      const res = await fetch(new URL('api/end', pageUrl()), { method: 'POST' })
+      return { status: res.status, body: await res.json() }
+    },
     async skip(questionId: string) {
       const res = await fetch(new URL('api/skip', pageUrl()), {
         method: 'POST',

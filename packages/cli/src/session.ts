@@ -10,6 +10,7 @@ import {
   type PageState,
   type RecordEvent,
   type StartChoice,
+  type StudyAdvice,
   type Topic,
 } from '@codebroil/shared'
 
@@ -89,6 +90,9 @@ export class Session {
 
   askQuestion(topic: string, text: string, excerpts: Excerpt[]): string {
     const { status } = this.state
+    if (status === 'ended') {
+      throw new SessionError('The Interview has ended: call finish_interview instead')
+    }
     if (status === 'idle' || status === 'setup') {
       throw new SessionError(
         'The user has not pressed Start yet: call start_interview first, then wait_for_answer until it returns a started event',
@@ -164,6 +168,28 @@ export class Session {
       throw new SessionError('There is no answered or skipped Question waiting for Feedback')
     }
     this.record({ type: 'feedback', questionId: question.id, feedback })
+    if ((this.state.outcomes?.length ?? 0) >= (this.state.interview?.count ?? Infinity)) {
+      this.record({ type: 'ended', reason: 'completed' })
+    }
+  }
+
+  /** From the page: stop now. Questions without an Outcome are not counted. */
+  endEarly(): void {
+    const { status } = this.state
+    if (status === 'idle' || status === 'setup')
+      throw new SessionError('The Interview has not started')
+    if (status === 'ended') throw new SessionError('The Interview has already ended')
+    this.record({ type: 'ended', reason: 'ended_early' })
+    this.push({ type: 'ended_early' })
+  }
+
+  /** From the agent, after the end: advice for the Study next Topics. Sent once. */
+  giveAdvice(items: StudyAdvice[]): void {
+    if (this.state.status !== 'ended') {
+      throw new SessionError('The Interview has not ended yet: keep asking Questions')
+    }
+    if (this.state.advice) throw new SessionError('Study next advice was already sent')
+    this.record({ type: 'advice', items })
   }
 
   /** Resolve with the next event, or still_waiting after `ms`. Never waits longer. */

@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import {
   AskQuestionInput,
+  buildReport,
   type Citation,
   type Excerpt,
   FeedbackInput,
+  FinishInput,
   HintInput,
   type InterviewRecord,
   type RecordEvent,
@@ -15,7 +17,7 @@ import {
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { HINT_WORD_LIMIT, rulesFor, WORD_LIMIT } from './audiences.js'
-import { CitationError, checkTopicFiles, readExcerpt } from './excerpt.js'
+import { allowedFile, CitationError, checkTopicFiles, readExcerpt } from './excerpt.js'
 import { createPageApp, type RunningPage, startPageServer } from './page-server.js'
 import { Session, SessionError } from './session.js'
 import { codebroilHome, gitSnapshot, projectKey, RecordFile } from './store.js'
@@ -49,7 +51,8 @@ Flow:
 1. Call start_interview right away, without topics, so the user can pick an Audience and a Question count while you read the code. If the user named an Audience in chat ("senior dev", "recruiter"…), pass it as audience on this first call so it is preselected. The user's choice on the start screen wins.
 2. Read the code, then call start_interview again with 4-8 Topics (a name and its files each).
 3. Call wait_for_answer until it returns a started event. It carries the chosen Audience, the Question count and the rules to follow.
-4. For each Question: call ask_question, then wait_for_answer until it returns an answered event, then show_feedback.
+4. For each Question: call ask_question, then wait_for_answer until it returns an answered or skipped event, then show_feedback. Answer hint_requested with show_hint.
+5. After the last Question, or an ended_early event, call finish_interview with advice for the Study next Topics.
 "still_waiting" only means the user is not done yet: call wait_for_answer again. There is no time limit.
 If the user closed the page, call open_page.`
 
@@ -75,6 +78,8 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
       file = new RecordFile(options.home ?? codebroilHome(), record)
     }
     record.events = [...events]
+    const ended = events.findLast((e) => e.type === 'ended')
+    if (ended?.type === 'ended') record.status = ended.reason
     file?.write(record)
   }
   const session = new Session(rulesFor, save)
@@ -171,15 +176,68 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
     },
     async () => {
       const event = await session.waitForEvent(waitMs)
-      const next = {
-        still_waiting: 'The user is not done yet. Call wait_for_answer again.',
-        started: 'Follow these rules for the whole Interview. Now call ask_question.',
-        answered: 'Grade the Answer, then call show_feedback with a verdict and a strongAnswer.',
-        hint_requested: `Call show_hint with one Hint (at most ${HINT_WORD_LIMIT} words), then wait_for_answer again.`,
-        skipped:
-          'The Outcome is Skipped. Call show_feedback with only strongAnswer (no verdict, good or missing).',
-      }[event.type]
+      const next =
+        {
+          still_waiting: 'The user is not done yet. Call wait_for_answer again.',
+          started: 'Follow these rules for the whole Interview. Now call ask_question.',
+          answered: 'Grade the Answer, then call show_feedback with a verdict and a strongAnswer.',
+          hint_requested: `Call show_hint with one Hint (at most ${HINT_WORD_LIMIT} words), then wait_for_answer again.`,
+          skipped:
+            'The Outcome is Skipped. Call show_feedback with only strongAnswer (no verdict, good or missing).',
+          ended_early: '',
+        }[event.type] || finishInstructions()
       return text(`${JSON.stringify(event)}\n${next}`)
+    },
+  )
+
+  /** What the agent must do once the Interview has ended. */
+  function finishInstructions(): string {
+    const report = buildReport(session.getState())
+    if (!report) return 'The Interview ended with no Outcome, so there is no Report. Tell the user.'
+    if (!report.studyNext.length) {
+      return 'The Interview is over and nothing needs studying. Call finish_interview with an empty advice list.'
+    }
+    return `The Interview is over. Call finish_interview with one concrete piece of advice for each Study next Topic: ${report.studyNext.map((s) => `"${s.topic}"`).join(', ')}.`
+  }
+
+  server.registerTool(
+    'finish_interview',
+    {
+      description:
+        'After the Interview ended, send one concrete piece of advice per Study next Topic (what to read or try, with the files). The Report shows it.',
+      inputSchema: FinishInput.shape,
+    },
+    async ({ advice }) => {
+      try {
+        const report = buildReport(session.getState())
+        if (session.getState().status !== 'ended') {
+          return error('The Interview has not ended yet: keep asking Questions')
+        }
+        if (!report) return error('This Interview has no Outcome, so there is no Report')
+        const wanted = new Set(report.studyNext.map((s) => s.topic.toLowerCase()))
+        const seen = new Set<string>()
+        const items = []
+        for (const a of advice) {
+          const key = a.topic.trim().toLowerCase()
+          const topic = report.studyNext.find((s) => s.topic.toLowerCase() === key)
+          if (!topic) {
+            return error(
+              `"${a.topic}" is not in Study next. Study next Topics: ${[...wanted].length ? report.studyNext.map((s) => s.topic).join(', ') : 'none'}`,
+            )
+          }
+          if (seen.has(key)) return error(`Send one piece of advice per Topic ("${a.topic}" twice)`)
+          seen.add(key)
+          const files = a.files
+            ? await Promise.all(a.files.map((f) => allowedFile(options.root, f)))
+            : undefined
+          items.push({ topic: topic.topic, text: a.text.trim(), ...(files && { files }) })
+        }
+        session.giveAdvice(items)
+        return text('Report complete. The user can read it in the browser.')
+      } catch (e) {
+        if (e instanceof CitationError || e instanceof SessionError) return error(e.message)
+        throw e
+      }
     },
   )
 
@@ -256,7 +314,10 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
           excerpts,
           strongAnswer: strongAnswer.trim(),
         })
-        return text('Feedback shown to the user.')
+        if (session.getState().status === 'ended') {
+          return text(`Feedback shown. That was the last Question. ${finishInstructions()}`)
+        }
+        return text('Feedback shown to the user. Ask the next Question.')
       } catch (e) {
         if (e instanceof CitationError || e instanceof SessionError) return error(e.message)
         throw e

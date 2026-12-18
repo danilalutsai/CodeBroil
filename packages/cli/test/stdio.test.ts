@@ -15,6 +15,7 @@ describe('the built codebroil binary', () => {
     const { tools } = await client.listTools()
     expect(tools.map((t) => t.name).sort()).toEqual([
       'ask_question',
+      'finish_interview',
       'open_page',
       'show_feedback',
       'show_hint',
