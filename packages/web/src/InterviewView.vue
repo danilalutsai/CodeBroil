@@ -2,7 +2,9 @@
 import { AUDIENCES, buildReport } from '@codebroil/shared'
 import { computed, ref } from 'vue'
 import CodeView from './CodeView.vue'
+import CopiedPrompt from './CopiedPrompt.vue'
 import FeedbackPanel from './FeedbackPanel.vue'
+import { useNextStep } from './next-step'
 import RecapView from './RecapView.vue'
 import ReportView from './ReportView.vue'
 import StartScreen from './StartScreen.vue'
@@ -12,6 +14,9 @@ const props = defineProps<{ source: InterviewSource }>()
 const { state, draft, busy } = props.source
 
 const report = computed(() => buildReport(state.value))
+const { prompt, copied, go } = useNextStep()
+/** After a Recap or a Report: offer the next session, live or as a prompt to copy. */
+const offerNext = computed(() => !props.source.readonly && state.value.followUp !== undefined)
 // After the last Feedback, the user reads it first and opens the Report when ready.
 const showReport = ref(false)
 const reportVisible = computed(
@@ -42,7 +47,16 @@ const reportVisible = computed(
       v-else-if="state.recap"
       :parts="state.recap"
       :audience="state.interview && AUDIENCES[state.interview.audience].label"
-    />
+      :from="state.from"
+      :note="state.note"
+    >
+      <p v-if="offerNext" class="next-step">
+        <button type="button" @click="go(state, { action: 'interview' }, state.recordId)">
+          Interview me on this
+        </button>
+      </p>
+      <CopiedPrompt :prompt="prompt" :copied="copied" />
+    </RecapView>
 
     <section v-else-if="state.status === 'waiting_for_recap'" class="empty">
       <h1>Recap</h1>
@@ -50,7 +64,17 @@ const reportVisible = computed(
     </section>
 
     <template v-else-if="reportVisible">
-      <ReportView v-if="report" :report="report" :audience="state.interview?.audience" />
+      <template v-if="report">
+        <ReportView
+          :report="report"
+          :audience="state.interview?.audience"
+          :from="state.from"
+          :note="state.note"
+          :study="offerNext"
+          @study="(topic) => go(state, { action: 'study', topic }, state.recordId)"
+        />
+        <CopiedPrompt :prompt="prompt" :copied="copied" />
+      </template>
       <section v-else class="empty">
         <h1>No Report</h1>
         <p>No Question got an Answer or a Skip, so there is nothing to report.</p>

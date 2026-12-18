@@ -58,10 +58,12 @@ export type Topic = z.infer<typeof Topic>
 export const StartInterviewInput = z.object({
   topics: z
     .array(Topic)
-    .min(4)
+    .min(1)
     .max(8)
     .optional()
-    .describe('4-8 Topics. Omit on the first call to open the page while you read the code.'),
+    .describe(
+      '4-8 Topics (fewer only when copying the Topics of an earlier session). Omit on the first call to open the page while you read the code.',
+    ),
   focus: z
     .string()
     .min(1)
@@ -72,11 +74,35 @@ export const StartInterviewInput = z.object({
   audience: Audience.optional().describe(
     'If the user named who should ask (e.g. "senior dev", "recruiter"), pass it on the very first call so the start screen preselects it',
   ),
+  from: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "Id of the CodeBroil Recap or Interview this one follows, when the user's prompt gives one",
+    ),
 })
 export type StartInterviewInput = z.infer<typeof StartInterviewInput>
 
 /** What the user starts: an Interview (Questions and Feedback) or a Recap (an explanation, Topic by Topic). */
 export type SessionKind = 'interview' | 'recap'
+
+/** The earlier session this one follows: a Recap before an Interview, an Interview before a Recap. */
+export interface SessionLink {
+  id: string
+  kind: SessionKind
+  createdAt: string
+}
+
+/** From the page, after a Recap or a Report: what to do next. */
+export const NextRequest = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('interview') }),
+  z.object({ action: z.literal('study'), topic: z.string().min(1) }),
+])
+export type NextRequest = z.infer<typeof NextRequest>
+
+/** Noted on a session whose Topics could not be copied from the one it follows. */
+export const TOPICS_REDECLARED = 'Topics re-declared: files changed'
 
 /** The user's choices on the start screen. A Recap has no Question count. */
 export const StartChoice = z.object({ audience: Audience, count: QuestionCount.optional() })
@@ -188,6 +214,17 @@ export interface PageState {
   advice?: StudyAdvice[]
   /** The Recap, one part per Topic, once the agent sent it. */
   recap?: RecapPart[]
+  /** The session this one follows. */
+  from?: SessionLink
+  /** E.g. that the Topics had to be re-declared. */
+  note?: string
+  /** Live session only, not from events: id of its record. */
+  recordId?: string
+  /**
+   * Live session only, not from events. After a Recap or a Report: "live" while the agent
+   * waits, so a click starts the next session; "copy" after that, so a click copies a prompt.
+   */
+  followUp?: 'live' | 'copy'
 }
 
 export const KeyTerm = z.object({
@@ -269,6 +306,12 @@ export type AgentEvent =
   | { type: 'skipped'; questionId: string }
   | { type: 'ended_early' }
   | { type: 'still_waiting' }
+  /** After a Recap: the user wants an Interview on the same Topics. */
+  | { type: 'interview_requested'; topicsCopied: boolean }
+  /** After a Report: the user wants a Recap of one Topic. */
+  | { type: 'study_requested'; topic: string; topicsCopied: boolean }
+  /** The follow-up window is over; nothing more will come. */
+  | { type: 'closed' }
 
 export * from './record.js'
 

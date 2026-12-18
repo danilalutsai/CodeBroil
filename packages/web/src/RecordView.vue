@@ -8,7 +8,9 @@ import {
 } from '@codebroil/shared'
 import { computed } from 'vue'
 import CodeView from './CodeView.vue'
+import CopiedPrompt from './CopiedPrompt.vue'
 import FeedbackPanel from './FeedbackPanel.vue'
+import { useNextStep } from './next-step'
 import RecapView from './RecapView.vue'
 import ReportView from './ReportView.vue'
 
@@ -17,6 +19,8 @@ const props = defineProps<{ record: InterviewRecord }>()
 const state = computed(() => stateFromEvents(props.record.events))
 const report = computed(() => buildReport(state.value, props.record.status === 'abandoned'))
 const questions = computed(() => questionsFromEvents(props.record.events))
+// In the history the agent is not waiting: the next step is always a prompt to copy.
+const { prompt, copied, go } = useNextStep()
 </script>
 
 <template>
@@ -25,12 +29,31 @@ const questions = computed(() => questionsFromEvents(props.record.events))
       v-if="state.recap"
       :parts="state.recap"
       :audience="state.interview && AUDIENCES[state.interview.audience].label"
-    />
+      :from="state.from"
+      :note="state.note"
+    >
+      <p class="next-step">
+        <button type="button" @click="go(state, { action: 'interview' }, record.id)">
+          Interview me on this
+        </button>
+      </p>
+      <CopiedPrompt :prompt="prompt" :copied="copied" />
+    </RecapView>
     <section v-else-if="record.kind === 'recap'">
       <h1>Recap</h1>
       <p class="muted">The agent never sent this Recap.</p>
     </section>
-    <ReportView v-else-if="report" :report="report" :audience="state.interview?.audience" />
+    <template v-else-if="report">
+      <ReportView
+        :report="report"
+        :audience="state.interview?.audience"
+        :from="state.from"
+        :note="state.note"
+        :study="record.status !== 'abandoned'"
+        @study="(topic) => go(state, { action: 'study', topic }, record.id)"
+      />
+      <CopiedPrompt :prompt="prompt" :copied="copied" />
+    </template>
     <section v-else>
       <h1>No Report</h1>
       <p class="muted">No Question got an Answer or a Skip in this Interview.</p>

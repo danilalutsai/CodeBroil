@@ -77,3 +77,41 @@ test('a saved Recap is listed and opens Topic by Topic with Key terms', async ({
     cleanup()
   }
 })
+
+test('next steps from the history copy a ready-made prompt, and a Report after a Recap says so', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const recap = sampleRecap()
+  const after = {
+    ...sampleRecord(),
+    id: 'after-recap',
+    from: { id: recap.id, kind: 'recap' as const, createdAt: recap.createdAt },
+  }
+  const setup = after.events[0]
+  if (setup?.type === 'setup') setup.from = after.from
+  const { home, cleanup } = homeWith([after, recap])
+  const { url, proc } = await openHistory(home)
+  try {
+    await page.goto(url)
+    await page.getByRole('button', { name: /Junior dev/ }).click()
+    await page.getByRole('button', { name: 'Interview me on this' }).click()
+    const prompt = page.getByRole('status')
+    await expect(prompt).toContainText('Copied.')
+    await expect(prompt).toContainText(`start_interview with from "${recap.id}"`)
+    await expect(prompt).toContainText('Grading (src/grading.ts); Reports (src/reports.ts)')
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('start_interview')
+
+    await page.getByRole('button', { name: '← All Interviews' }).click()
+    await page.getByRole('button', { name: /Senior dev/ }).click()
+    await expect(page.getByText(/after studying \(Recap on /)).toBeVisible()
+    await page.getByRole('button', { name: 'Study this Topic' }).first().click()
+    await expect(page.getByRole('status')).toContainText(
+      'Recap of just the "Grading" Topic, for a Senior dev. Call start_recap with from "after-recap"',
+    )
+  } finally {
+    proc.kill()
+    cleanup()
+  }
+})
