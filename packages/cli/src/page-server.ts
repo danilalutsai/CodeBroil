@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import type { AddressInfo } from 'node:net'
 import { extname, join, normalize } from 'node:path'
-import { AnswerInput } from '@codebroil/shared'
+import { AnswerInput, StartChoice } from '@codebroil/shared'
 import { serve } from '@hono/node-server'
 import { Hono } from 'hono'
 import { type Session, SessionError } from './session.js'
@@ -19,6 +19,18 @@ export function createPageApp(session: Session, webDir: string | undefined): Hon
   const app = new Hono()
 
   app.get('/api/state', (c) => c.json(session.getState()))
+
+  app.post('/api/start', async (c) => {
+    const parsed = StartChoice.safeParse(await c.req.json().catch(() => null))
+    if (!parsed.success) return c.json({ error: 'Pick an Audience and a Question count' }, 400)
+    try {
+      session.start(parsed.data)
+    } catch (e) {
+      if (e instanceof SessionError) return c.json({ error: e.message }, 409)
+      throw e
+    }
+    return c.json({ ok: true })
+  })
 
   app.post('/api/answer', async (c) => {
     const parsed = AnswerInput.safeParse(await c.req.json().catch(() => null))

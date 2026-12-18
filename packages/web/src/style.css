@@ -118,3 +118,87 @@ button:disabled {
   text-align: center;
   margin-top: 20vh;
 }
+.start h1 {
+  margin-top: 0;
+}
+.start-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+}
+@media (max-width: 900px) {
+  .start-grid {
+    grid-template-columns: 1fr;
+  }
+}
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0 0 1.25rem;
+}
+legend {
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+.choice {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 0.6rem;
+  padding: 0.6rem 0.8rem;
+  margin-bottom: 0.4rem;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.choice input {
+  grid-row: span 2;
+  align-self: center;
+}
+.choice.picked,
+.count.picked {
+  border-color: #1d1d1f;
+  box-shadow: 0 0 0 1px #1d1d1f;
+}
+.example {
+  color: #666;
+  font-size: 0.9rem;
+}
+.divider {
+  margin: 0.8rem 0 0.4rem;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #888;
+}
+.counts {
+  display: flex;
+  gap: 0.5rem;
+}
+.count {
+  padding: 0.4rem 1rem;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.count input {
+  margin-right: 0.3rem;
+}
+.topics {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+.topics li {
+  margin-bottom: 0.3rem;
+}
+.files {
+  display: block;
+  font:
+    0.8rem ui-monospace,
+    monospace;
+  color: #666;
+}
+.small {
+  font-size: 0.85rem;
+}

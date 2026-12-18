@@ -3,6 +3,7 @@ import type { PageState } from '@codebroil/shared'
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { fetchState, submitAnswer } from './api'
 import CodeView from './CodeView.vue'
+import StartScreen from './StartScreen.vue'
 
 const VERDICT_LABEL = { good: 'Good', partly_right: 'Partly right', weak: 'Weak' } as const
 
@@ -54,9 +55,16 @@ onUnmounted(() => clearInterval(timer))
   <main>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
 
-    <section v-if="state.status === 'idle' || !state.question" class="empty">
+    <StartScreen v-if="state.status === 'setup'" :state="state" @started="refresh" />
+
+    <section v-else-if="state.status === 'idle'" class="empty">
       <h1>CodeBroil</h1>
-      <p>Waiting for your agent to ask the first Question…</p>
+      <p>Waiting for your agent to start…</p>
+    </section>
+
+    <section v-else-if="!state.question" class="empty">
+      <h1>CodeBroil</h1>
+      <p>Your agent is writing the first Question…</p>
     </section>
 
     <div v-else class="split">
