@@ -23,3 +23,7 @@ export const submitAnswer = (questionId: string, answer: string) =>
   post('./api/answer', { questionId, answer })
 
 export const submitStart = (choice: StartChoice) => post('./api/start', choice)
+
+export const requestSkip = (questionId: string) => post('./api/skip', { questionId })
+
+export const requestHint = (questionId: string) => post('./api/hint', { questionId })

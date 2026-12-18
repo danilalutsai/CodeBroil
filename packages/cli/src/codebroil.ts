@@ -1,7 +1,16 @@
-import { AskQuestionInput, FeedbackInput, StartInterviewInput } from '@codebroil/shared'
+import {
+  AskQuestionInput,
+  type Citation,
+  type Excerpt,
+  FeedbackInput,
+  HintInput,
+  StartInterviewInput,
+  type Topic,
+  wordCount,
+} from '@codebroil/shared'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
-import { rulesFor } from './audiences.js'
+import { HINT_WORD_LIMIT, rulesFor, WORD_LIMIT } from './audiences.js'
 import { CitationError, checkTopicFiles, readExcerpt } from './excerpt.js'
 import { createPageApp, type RunningPage, startPageServer } from './page-server.js'
 import { Session, SessionError } from './session.js'
@@ -54,6 +63,18 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
     return page.url
   }
 
+  /** Read cited lines, checking every file belongs to the Topic (CitationError otherwise). */
+  async function cite(topic: Topic, citations: Citation[]): Promise<Excerpt[]> {
+    const excerpts = await Promise.all(citations.map((c) => readExcerpt(options.root, c)))
+    const outside = excerpts.find((e) => !topic.files.includes(e.file))
+    if (outside) {
+      throw new CitationError(
+        `${outside.file} is not a file of Topic "${topic.name}" (${topic.files.join(', ')}); cite a file of that Topic or pick another Topic`,
+      )
+    }
+    return excerpts
+  }
+
   server.registerTool(
     'start_interview',
     {
@@ -99,13 +120,7 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
     async ({ topic: topicName, question, citations }) => {
       try {
         const topic = session.topic(topicName)
-        const excerpts = await Promise.all(citations.map((c) => readExcerpt(options.root, c)))
-        const outside = excerpts.find((e) => !topic.files.includes(e.file))
-        if (outside) {
-          return error(
-            `${outside.file} is not a file of Topic "${topic.name}" (${topic.files.join(', ')}); cite a file of that Topic or pick another Topic`,
-          )
-        }
+        const excerpts = await cite(topic, citations)
         const url = await ensurePage()
         const questionId = session.askQuestion(topic.name, question, excerpts)
         return text(
@@ -129,9 +144,33 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
       const next = {
         still_waiting: 'The user is not done yet. Call wait_for_answer again.',
         started: 'Follow these rules for the whole Interview. Now call ask_question.',
-        answered: 'Grade the Answer, then call show_feedback.',
+        answered: 'Grade the Answer, then call show_feedback with a verdict and a strongAnswer.',
+        hint_requested: `Call show_hint with one Hint (at most ${HINT_WORD_LIMIT} words), then wait_for_answer again.`,
+        skipped:
+          'The Outcome is Skipped. Call show_feedback with only strongAnswer (no verdict, good or missing).',
       }[event.type]
       return text(`${JSON.stringify(event)}\n${next}`)
+    },
+  )
+
+  server.registerTool(
+    'show_hint',
+    {
+      description: `Show the one Hint the user asked for (after a hint_requested event). At most ${HINT_WORD_LIMIT} words, pitched at the Audience. It never changes the Verdict.`,
+      inputSchema: HintInput.shape,
+    },
+    async ({ text: hint }) => {
+      const words = wordCount(hint)
+      if (words > HINT_WORD_LIMIT) {
+        return error(`The Hint has ${words} words; keep it to ${HINT_WORD_LIMIT} at most`)
+      }
+      try {
+        session.showHint(hint.trim())
+        return text('Hint shown. Call wait_for_answer again.')
+      } catch (e) {
+        if (e instanceof SessionError) return error(e.message)
+        throw e
+      }
     },
   )
 
@@ -139,15 +178,43 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
     'show_feedback',
     {
       description:
-        'Show Feedback for the answered Question: a Verdict (good, partly_right or weak) and what was good or missing.',
+        'Show Feedback for the open Question. After an Answer: verdict (good, partly_right or weak), good, missing, optional citations, and strongAnswer. After a Skip: only strongAnswer. The strongAnswer stays hidden until the user asks.',
       inputSchema: FeedbackInput.shape,
     },
-    async (feedback) => {
+    async (input) => {
       try {
-        session.showFeedback(feedback)
+        const open = session.awaitingFeedback()
+        const state = session.getState()
+        if (!open || !state.question || !state.interview) {
+          return error('There is no answered or skipped Question waiting for Feedback')
+        }
+        const { verdict, good = [], missing = [], citations = [], strongAnswer } = input
+        if (open.skipped && (verdict || good.length || missing.length || citations.length)) {
+          return error(
+            'The user skipped this Question: send only strongAnswer, no verdict, good, missing or citations',
+          )
+        }
+        if (!open.skipped && !verdict) {
+          return error('Send a verdict: good, partly_right or weak')
+        }
+        const limit = WORD_LIMIT[state.interview.audience]
+        const words = wordCount(strongAnswer)
+        if (words > limit) {
+          return error(
+            `The strongAnswer has ${words} words; for this Audience keep it to ${limit} at most`,
+          )
+        }
+        const excerpts = await cite(session.topic(state.question.topic), citations)
+        session.showFeedback({
+          ...(verdict && { verdict }),
+          good,
+          missing,
+          excerpts,
+          strongAnswer: strongAnswer.trim(),
+        })
         return text('Feedback shown to the user.')
       } catch (e) {
-        if (e instanceof SessionError) return error(e.message)
+        if (e instanceof CitationError || e instanceof SessionError) return error(e.message)
         throw e
       }
     },
