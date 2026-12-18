@@ -181,3 +181,5 @@ export type AgentEvent =
   | { type: 'hint_requested'; questionId: string }
   | { type: 'skipped'; questionId: string }
   | { type: 'still_waiting' }
+
+export * from './record.js'
