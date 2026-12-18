@@ -1,13 +1,32 @@
 {
   "name": "codebroil",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "description": "Practise explaining your own code: an AI interview run by your own coding agent.",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "interview",
+    "code-review",
+    "learning",
+    "claude-code",
+    "codex",
+    "cursor",
+    "copilot"
+  ],
+  "homepage": "https://danilalutsai.github.io/CodeBroil/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/danilalutsai/CodeBroil.git",
+    "directory": "packages/cli"
+  },
+  "bugs": "https://github.com/danilalutsai/CodeBroil/issues",
   "type": "module",
   "bin": {
     "codebroil": "dist/main.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md"
   ],
   "engines": {
     "node": ">=22"

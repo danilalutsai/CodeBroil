@@ -25,7 +25,8 @@ export function useNextStep() {
   const copied = ref(false)
 
   async function go(state: PageState, request: NextRequest, recordId: string | undefined) {
-    if (state.followUp === 'live') {
+    // The polled state may be a second old: let the server decide whether the agent still waits.
+    if (state.followUp) {
       try {
         await requestNext(request)
         prompt.value = ''
