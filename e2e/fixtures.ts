@@ -118,3 +118,37 @@ export function openHistory(home: string): Promise<{ url: string; proc: ChildPro
     proc.on('exit', (code) => reject(new Error(`codebroil open exited with ${code}: ${out}`)))
   })
 }
+
+/** Serves the built public site (packages/web/dist-site) on a free port. */
+export async function serveSite(): Promise<{ url: string; close: () => Promise<void> }> {
+  const { createServer } = await import('node:http')
+  const { readFile } = await import('node:fs/promises')
+  const { extname, normalize } = await import('node:path')
+  const root = join(import.meta.dirname, '../packages/web/dist-site')
+  const types: Record<string, string> = {
+    '.html': 'text/html',
+    '.js': 'text/javascript',
+    '.css': 'text/css',
+  }
+  const server = createServer(async (req, res) => {
+    const path = normalize(decodeURIComponent((req.url ?? '/').split('?')[0] ?? '/')).replace(
+      /^(\.\.[/\\])+/,
+      '',
+    )
+    const file = join(root, path.endsWith('/') ? `${path}index.html` : path)
+    try {
+      const body = await readFile(file)
+      res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' })
+      res.end(body)
+    } catch {
+      res.writeHead(404).end()
+    }
+  })
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+  const address = server.address()
+  const port = typeof address === 'object' && address ? address.port : 0
+  return {
+    url: `http://127.0.0.1:${port}/`,
+    close: () => new Promise((done) => server.close(() => done())),
+  }
+}

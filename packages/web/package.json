@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
-    "typecheck": "vue-tsc -p ."
+    "typecheck": "vue-tsc -p .",
+    "build:site": "vite build --mode site && node -e \"require('fs').renameSync('dist-site/site.html','dist-site/index.html')\""
   },
   "dependencies": {
     "shiki": "4.6.1",

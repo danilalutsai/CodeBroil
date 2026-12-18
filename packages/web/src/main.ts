@@ -1,6 +1,6 @@
 import { createApp } from 'vue'
-import Root from './Root.vue'
+import AppRoot from './AppRoot.vue'
 import './style.css'
 import './theme'
 
-createApp(Root).mount('#app')
+createApp(AppRoot).mount('#app')

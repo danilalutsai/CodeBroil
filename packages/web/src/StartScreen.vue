@@ -8,18 +8,15 @@ import {
   type QuestionCount,
 } from '@codebroil/shared'
 import { ref, watch } from 'vue'
-import { submitStart } from './api'
 
-const props = defineProps<{ state: PageState }>()
-const emit = defineEmits<{ started: [] }>()
+const props = defineProps<{ state: PageState; busy?: boolean }>()
+const emit = defineEmits<{ start: [choice: { audience: Audience; count: QuestionCount }] }>()
 
 // Rising technical depth first; Recruiter is a different style, shown apart.
 const DEPTH: Audience[] = ['non_developer', 'junior_dev', 'mid_level_dev', 'senior_dev']
 
 const audience = ref<Audience | undefined>(props.state.preselectedAudience)
 const count = ref<QuestionCount>(DEFAULT_QUESTION_COUNT)
-const sending = ref(false)
-const error = ref('')
 
 // The agent may preselect after the page has loaded; never override the user's own pick.
 watch(
@@ -29,18 +26,9 @@ watch(
   },
 )
 
-async function start() {
+function start() {
   if (!audience.value || !props.state.topics) return
-  sending.value = true
-  error.value = ''
-  try {
-    await submitStart({ audience: audience.value, count: count.value })
-    emit('started')
-  } catch (e) {
-    error.value = (e as Error).message
-  } finally {
-    sending.value = false
-  }
+  emit('start', { audience: audience.value, count: count.value })
 }
 </script>
 
@@ -90,8 +78,7 @@ async function start() {
           </template>
         </fieldset>
 
-        <p v-if="error" class="error" role="alert">{{ error }}</p>
-        <button type="button" :disabled="!audience || !state.topics || sending" @click="start">
+        <button type="button" :disabled="!audience || !state.topics || busy" @click="start">
           Start
         </button>
         <p v-if="!audience" class="muted small">Pick who's asking to start.</p>
