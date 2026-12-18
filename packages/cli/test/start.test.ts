@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { fixtureProject, startHarness } from './harness.js'
 
+const TOPIC = 'Topic 1'
+
 const topics = (n: number) =>
   Array.from({ length: n }, (_, i) => ({ name: `Topic ${i + 1}`, files: ['app.ts'] }))
 
@@ -95,6 +97,7 @@ describe('starting an Interview', () => {
   it('refuses a Question before the user pressed Start', async () => {
     await h.agent.call('start_interview', { topics: topics(4) })
     const asked = await h.agent.call('ask_question', {
+      topic: TOPIC,
       question: 'Q?',
       citations: [{ file: 'app.ts', startLine: 1, endLine: 1 }],
     })

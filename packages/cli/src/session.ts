@@ -56,7 +56,19 @@ export class Session {
     this.push({ type: 'started', ...choice, rules: this.rulesFor(choice.audience) })
   }
 
-  askQuestion(text: string, excerpts: Excerpt[]): string {
+  /** The declared Topic with this name (case-insensitive), or an error the agent can act on. */
+  topic(name: string): Topic {
+    const topics = this.state.topics ?? []
+    const found = topics.find((t) => t.name.toLowerCase() === name.trim().toLowerCase())
+    if (!found) {
+      throw new SessionError(
+        `"${name}" is not a declared Topic. Use one of: ${topics.map((t) => t.name).join(', ')}`,
+      )
+    }
+    return found
+  }
+
+  askQuestion(topic: string, text: string, excerpts: Excerpt[]): string {
     const { status } = this.state
     if (status === 'idle' || status === 'setup') {
       throw new SessionError(
@@ -69,8 +81,13 @@ export class Session {
       )
     }
     const id = randomUUID()
+    const number = (this.state.question?.number ?? 0) + 1
     const { answer: _a, feedback: _f, ...rest } = this.state
-    this.state = { ...rest, status: 'waiting_for_answer', question: { id, text, excerpts } }
+    this.state = {
+      ...rest,
+      status: 'waiting_for_answer',
+      question: { id, number, topic, text, excerpts },
+    }
     return id
   }
 
@@ -96,15 +113,19 @@ export class Session {
   async waitForEvent(ms: number): Promise<AgentEvent> {
     const ready = this.events.shift()
     if (ready) return ready
+    // Only one call waits at a time: an older call returns still_waiting, so no event is lost.
+    this.wake?.()
+    let wakeOf: (() => void) | undefined
     await new Promise<void>((resolve) => {
       const timer = setTimeout(done, ms)
+      wakeOf = done
       function done() {
         clearTimeout(timer)
         resolve()
       }
       this.wake = done
     })
-    this.wake = undefined
+    if (this.wake === wakeOf) this.wake = undefined
     return this.events.shift() ?? { type: 'still_waiting' }
   }
 

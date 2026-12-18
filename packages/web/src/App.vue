@@ -73,6 +73,11 @@ onUnmounted(() => clearInterval(timer))
       </div>
 
       <div class="right">
+        <p class="progress">
+          Question {{ state.question.number }}
+          <template v-if="state.interview"> / {{ state.interview.count }}</template>
+          <span class="topic">{{ state.question.topic }}</span>
+        </p>
         <h2>Question</h2>
         <p class="question">{{ state.question.text }}</p>
 
