@@ -75,10 +75,14 @@ function extOf(file: string): Ext | undefined {
   return ALIASES[ext]
 }
 
-/** Tokens per line, or undefined when the language is unknown (shown as plain text). */
+/**
+ * Tokens per line, or undefined when the language is unknown (shown as plain text).
+ * `lead` is read first so the colours are right, and left out of the result.
+ */
 export async function highlightLines(
   file: string,
   lines: string[],
+  lead: string[] = [],
 ): Promise<Token[][] | undefined> {
   const ext = extOf(file)
   if (!ext) return undefined
@@ -88,12 +92,18 @@ export async function highlightLines(
     loaded.add(ext)
   }
   const lang = LANGS_ID[ext]
-  const { tokens } = hl.codeToTokens(lines.join('\n'), {
+  // Vue loads TypeScript and CSS itself, but SCSS only when asked.
+  const code = [...lead, ...lines].join('\n')
+  if (ext === 'vue' && !loaded.has('scss') && /<style[^>]*lang="scss"/.test(code)) {
+    await hl.loadLanguage(LANGS.scss())
+    loaded.add('scss')
+  }
+  const { tokens } = hl.codeToTokens(code, {
     lang,
     themes: { light: 'github-light', dark: 'github-dark' },
     defaultColor: false,
   })
-  return tokens.map((line) =>
+  return tokens.slice(lead.length).map((line) =>
     line.map((t) => ({
       content: t.content,
       light: t.htmlStyle?.['--shiki-light'],

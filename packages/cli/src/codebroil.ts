@@ -25,7 +25,7 @@ import {
 } from '@codebroil/shared'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
-import { LIMITS, rulesFor, STEP_WORDS } from './audiences.js'
+import { LIMITS, rulesFor } from './audiences.js'
 import { CitationError, readExcerpt } from './excerpt.js'
 import { createPageApp, type RunningPage, startPageServer } from './page-server.js'
 import { resolveScope, scopeOptions } from './scope.js'
@@ -302,7 +302,7 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
     'add_steps',
     {
       description:
-        'Learn: add 1-10 short explanations, each about a few cited lines. Call it until all are sent.',
+        'Learn: add 1-10 explanations, each about a few cited lines. Call it until all are sent.',
       inputSchema: AddStepsInput.shape,
     },
     guarded(async ({ steps }) => {
@@ -310,7 +310,7 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
       const out: Step[] = []
       for (const [i, s] of steps.entries()) {
         const where = `Step ${i + 1} of this batch`
-        checkWords(`${where}: the explanation`, s.explanation, STEP_WORDS[run.audience])
+        checkWords(`${where}: the explanation`, s.explanation, LIMITS.stepExplanation)
         for (const k of s.keyTerms) {
           checkWords(`${where}: key term "${k.term}"`, k.meaning, LIMITS.keyTermMeaning)
         }
@@ -369,7 +369,7 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
         completed:
           'The result is on the page. Keep calling wait_for_user: the user may start another run.',
         ended_early:
-          'The user stopped. Keep calling wait_for_user: the user may start another run.',
+          'The user stopped this run: send nothing more for it. Keep calling wait_for_user: the user may start another run.',
         still_waiting: left
           ? `${left} more to send: call ${tool}.`
           : 'The user is busy. Call wait_for_user again.',

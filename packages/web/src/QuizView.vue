@@ -95,7 +95,7 @@ function forward() {
               Answer
             </button>
             <button type="button" class="secondary" :disabled="busy" @click="answer()">Skip</button>
-            <button type="button" class="quiet end" :disabled="busy" @click="source.end">End</button>
+            <button type="button" class="quiet end" :disabled="busy" @click="source.end">End quiz</button>
           </div>
         </template>
         <p class="legend">Right +1 · Wrong −0.5 · Skip 0<template v-if="source.notes"> · Note +0.25</template></p>

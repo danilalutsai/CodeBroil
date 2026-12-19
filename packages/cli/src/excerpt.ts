@@ -56,6 +56,29 @@ export async function allowedFile(root: string, file: string): Promise<string> {
   return rel
 }
 
+/** Single-file components: what each block's lines need before them to be coloured right. */
+const BLOCK_OPEN = /^<(script|template|style)\b/
+const BLOCK_CLOSE = /^<\/(script|template|style)>/
+const REOPENS: Record<string, RegExp | undefined> = { template: /^\s*</, style: /\{\s*$/ }
+
+/**
+ * A highlighter reads a slice of a .vue file as plain text unless it sees the tag of the block
+ * around it. Returns that tag, plus the start of the element or CSS rule the slice begins in.
+ */
+export function leadFor(file: string, all: string[], firstLine: number): string[] {
+  if (!/\.vue$/i.test(file)) return []
+  const before = all.slice(0, firstLine - 1)
+  const open = before.findLastIndex((l) => BLOCK_OPEN.test(l))
+  if (open < 0 || before.slice(open).some((l) => BLOCK_CLOSE.test(l))) return []
+  // The opening tag may itself span lines.
+  const tagEnd = before.findIndex((l, i) => i >= open && />\s*$/.test(l))
+  if (tagEnd < 0) return before.slice(open)
+  const tag = before.slice(open, tagEnd + 1)
+  const reopens = REOPENS[BLOCK_OPEN.exec(before[open] ?? '')?.[1] ?? '']
+  const from = reopens ? before.findLastIndex((l, i) => i > tagEnd && reopens.test(l)) : -1
+  return from < 0 ? tag : [...tag, ...before.slice(from)]
+}
+
 /**
  * Read the cited lines (plus a little context) from a file inside the Project.
  * Throws CitationError with an agent-readable message when the citation is wrong.
@@ -74,10 +97,12 @@ export async function readExcerpt(root: string, citation: Citation): Promise<Exc
 
   const first = Math.max(1, citation.startLine - CONTEXT_LINES)
   const last = Math.min(all.length, citation.endLine + CONTEXT_LINES)
+  const lead = leadFor(rel, all, first)
   return {
     file: rel,
     firstLine: first,
     lines: all.slice(first - 1, last),
+    ...(lead.length && { lead }),
     highlight: { startLine: citation.startLine, endLine: citation.endLine },
   }
 }

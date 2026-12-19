@@ -7,13 +7,19 @@ test.beforeAll(async () => {
 })
 test.afterAll(() => site.close())
 
-test('the website is short and shows how to install', async ({ page }) => {
+test('the website is short and shows how to install', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.goto(site.url)
   const words = (await page.locator('main').innerText()).split(/\s+/).length
   expect(words).toBeLessThan(100)
   await expect(page.getByText('claude mcp add codebroil -- npx -y codebroil')).toBeVisible()
   await page.getByRole('button', { name: 'Codex' }).click()
   await expect(page.getByText('[mcp_servers.codebroil]')).toBeVisible()
+  await page.getByRole('button', { name: 'Copy' }).click()
+  await expect(page.getByText('Copied')).toBeVisible()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    '[mcp_servers.codebroil]\ncommand = "npx"\nargs = ["-y", "codebroil"]',
+  )
 })
 
 test('the demo quiz can be played, with points and an explanation for every answer', async ({
@@ -49,4 +55,6 @@ test('the scroll scale follows the reading', async ({ page }) => {
   await expect(rail.locator('[aria-current="step"]')).toHaveAccessibleName(/Step 4/)
   await page.getByRole('button', { name: 'Yes, quiz me' }).click()
   await expect(page.getByRole('radiogroup', { name: 'Answers' })).toBeVisible()
+  await page.getByRole('button', { name: 'Exit' }).click()
+  await expect(page.getByRole('region', { name: 'Demo' })).toHaveCount(0)
 })

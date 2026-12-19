@@ -16,7 +16,7 @@ const { questions, steps } = data as unknown as {
 }
 
 /** The real screens on a small quiz about CodeBroil's own code, with no server and no agent. */
-export function useDemo(mode: Mode, onNext: (mode: Mode) => void): Source {
+export function useDemo(mode: Mode, on: { next: (mode: Mode) => void; exit: () => void }): Source {
   const state = ref<PageState>(HOME)
   const record = (event: NewRecordEvent) => {
     state.value = applyEvent(state.value, { ...event, at: '' } as RecordEvent)
@@ -44,6 +44,7 @@ export function useDemo(mode: Mode, onNext: (mode: Mode) => void): Source {
         record({ type: 'ended', reason: 'completed' })
     },
     end: async () => record({ type: 'ended', reason: 'ended_early' }),
-    next: async (to) => onNext(to),
+    exit: async () => on.exit(),
+    next: async (to) => on.next(to),
   }
 }

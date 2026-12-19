@@ -111,5 +111,9 @@ function start() {
 
       <button type="submit" class="primary big" :disabled="!ready || busy">Start</button>
     </form>
+
+    <p class="center muted small">
+      <a href="https://danilalutsai.github.io/CodeBroil/" target="_blank" rel="noopener">Website</a>
+    </p>
   </section>
 </template>

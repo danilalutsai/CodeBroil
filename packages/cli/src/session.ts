@@ -58,13 +58,22 @@ export class Session {
     const { status, run, steps } = this.state
     const over =
       status === 'ended' || (run?.mode === 'learn' && steps.length >= (run?.count ?? Infinity))
-    return { ...this.state, ...(over && { next: this.agentWaits() ? 'live' : 'copy' }) }
+    return {
+      ...this.state,
+      ...(over && { next: this.agentWaits() ? 'live' : 'copy' }),
+      ...(this.startPending() && !this.agentWaits() && { unheard: true }),
+    }
   }
 
   /** Whether a click on the page reaches the agent now. */
   agentWaits(): boolean {
     if (this.nextUntil !== undefined && Date.now() >= this.nextUntil) return false
     return this.wake !== undefined || Date.now() - this.lastWait < BETWEEN_CALLS_MS
+  }
+
+  /** The user pressed Start and the agent does not know yet. */
+  private startPending(): boolean {
+    return this.queue.some((e) => e.type === 'started')
   }
 
   private record(event: NewRecordEvent): void {
@@ -77,11 +86,21 @@ export class Session {
   /** From the agent: show the main screen. */
   home(preselect: NonNullable<PageState['preselect']>): void {
     if (this.state.status === 'active') {
-      throw new SessionError('A run is open on the page: finish it there first')
+      throw new SessionError('A run is open on the page: call wait_for_user to continue it')
     }
     this.leaveRun()
     this.state = { ...HOME, preselect: { ...this.state.preselect, ...preselect } }
     this.nextUntil = undefined
+  }
+
+  /** From the page: back to the main screen, at any time. A run left half-way ends early. */
+  exit(): void {
+    const unfinished = this.state.status === 'active'
+    if (unfinished) this.record({ type: 'ended', reason: 'ended_early' })
+    this.leaveRun()
+    this.state = HOME
+    this.nextUntil = undefined
+    if (unfinished) this.push({ type: 'ended_early' })
   }
 
   /** The user pressed Start, or a next-run button. */
@@ -125,10 +144,14 @@ export class Session {
   /** The active run, if it takes `n` more items of this mode. */
   accept(mode: Run['mode'], n: number): Run {
     const { status, run } = this.state
+    // What the agent is sending was written for the run before.
+    if (this.startPending()) {
+      throw new SessionError('The user started another run: call wait_for_user to get it')
+    }
     if (status === 'ended') throw new SessionError('This run has ended: call wait_for_user')
     if (status !== 'active' || !run) {
       throw new SessionError(
-        'The user has not pressed Start: call start_session, then wait_for_user until started',
+        'No run is open: the user has not pressed Start, or has left. Call wait_for_user until started (start_session first if the page was never opened)',
       )
     }
     if (run.mode !== mode) {

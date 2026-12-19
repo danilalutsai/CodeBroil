@@ -104,6 +104,8 @@ export interface PageState {
   recordId?: string
   /** Whether a next run can be started: "live" while the agent waits, then as a prompt to "copy". */
   next?: 'live' | 'copy'
+  /** The user pressed Start, but no agent has picked it up and none is waiting. */
+  unheard?: boolean
 }
 
 export const HOME: PageState = { status: 'home', questions: [], steps: [] }

@@ -669,6 +669,63 @@ textarea {
     monospace;
 }
 
+/* Level with the theme switcher */
+.exit {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: max-content;
+  margin: -2.9rem 0 1rem;
+  background: var(--bg);
+  border-radius: 8px;
+}
+.exit + .prompt {
+  margin-bottom: 1.5rem;
+}
+/* Always within reach, also far down a long Learn page */
+.exit:has(~ .learn) {
+  position: sticky;
+  top: 0.6rem;
+}
+.demo .exit {
+  margin-top: 0;
+}
+.exit .small {
+  padding: 0.3rem 0.8rem;
+}
+.copy {
+  display: inline-flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font:
+    0.8rem system-ui,
+    sans-serif;
+}
+.copy:hover {
+  color: var(--brand);
+}
+.copy svg {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.prompt-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 1rem;
+}
+
 /* Learn */
 .learn-grid {
   display: grid;
@@ -678,9 +735,9 @@ textarea {
 }
 .rail {
   position: sticky;
-  top: 1.5rem;
+  top: 3.6rem;
   align-self: start;
-  height: calc(100vh - 3rem);
+  height: calc(100vh - 5rem);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -863,6 +920,11 @@ textarea {
   border-radius: 10px;
   background: var(--code-bg);
 }
+.snippet figcaption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
 .snippet pre {
   margin: 0;
   padding: 0.8rem 0.9rem;
@@ -876,7 +938,8 @@ textarea {
   text-align: center;
   margin: 4rem 0 1rem;
 }
-.site footer a {
+.site footer a,
+.home .center a {
   color: inherit;
 }
 

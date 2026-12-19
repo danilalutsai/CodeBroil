@@ -34,10 +34,11 @@ describe('Learn, and the run after it', () => {
     expect(h.record().status).toBe('completed')
   })
 
-  it('keeps every explanation short, at any level', async () => {
-    await h.begin({ mode: 'learn', audience: 'senior_dev' })
-    const long = await add(step(1, { explanation: 'word '.repeat(61) }))
-    expect(long.text).toContain('at most 60')
+  it('allows the same amount of text at any level', async () => {
+    await h.begin({ mode: 'learn', audience: 'non_developer' })
+    const long = await add(step(1, { explanation: 'word '.repeat(91) }))
+    expect(long.text).toContain('at most 90')
+    expect((await add(step(1, { explanation: 'word '.repeat(90) }))).isError).toBe(false)
     const terms = times(3, (i) => ({ term: `t${i}`, meaning: 'm' }))
     expect((await add(step(1, { keyTerms: terms }))).isError).toBe(true)
   })
@@ -124,5 +125,35 @@ describe('Learn, and the run after it', () => {
       scope: '',
     })
     expect(await h.agent.wait()).toMatchObject({ type: 'started', audience: 'recruiter' })
+  })
+
+  it('can be left half-way; what the agent still sends for it is refused', async () => {
+    await h.begin({ mode: 'learn', scope: 'src' })
+    await add(step(1))
+    const { recordId = '' } = await h.page.state()
+    expect((await h.page.post('api/home')).body.status).toBe('home')
+    expect(h.saved(recordId).status).toBe('ended_early')
+    expect((await add(step(2))).text).toContain('No run is open')
+
+    await h.page.post('api/start', { mode: 'learn', audience: 'recruiter', count: 5, scope: '' })
+    expect((await add(step(2))).text).toContain('started another run')
+    expect((await h.page.state()).steps).toEqual([])
+    expect(await h.agent.wait()).toMatchObject({ type: 'started', audience: 'recruiter' })
+    expect((await add(step(1))).isError).toBe(false)
+  })
+
+  it('tells an agent that waits when the user leaves', async () => {
+    await h.begin()
+    await h.page.post('api/home')
+    expect((await h.agent.wait()).type).toBe('ended_early')
+    expect((await h.agent.wait()).type).toBe('still_waiting')
+  })
+
+  it('says so when no agent picks up the run', async () => {
+    await h.agent.call('start_session')
+    const start = { mode: 'learn', audience: 'recruiter', count: 5, scope: '' }
+    expect((await h.page.post('api/start', start)).body.unheard).toBe(true)
+    expect((await h.agent.wait()).type).toBe('started')
+    expect((await h.page.state()).unheard).toBeUndefined()
   })
 })

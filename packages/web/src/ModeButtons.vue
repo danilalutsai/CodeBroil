@@ -4,7 +4,7 @@ import type { Mode } from '@codebroil/shared'
 const model = defineModel<Mode>()
 const MODES: { value: Mode; label: string; hint: string }[] = [
   { value: 'interview', label: 'Interview', hint: 'A tricky quiz, with points' },
-  { value: 'learn', label: 'Learn', hint: 'Short explanations' },
+  { value: 'learn', label: 'Learn', hint: 'Explanations beside the code' },
 ]
 </script>
 

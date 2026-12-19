@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Mode } from '@codebroil/shared'
 import { ref } from 'vue'
+import CopyButton from './CopyButton.vue'
 import { nextPrompt, type Source } from './source'
 
 /** Starts the run built on this one; when the agent no longer waits, gives a prompt to paste. */
@@ -27,6 +28,9 @@ async function go() {
   <button type="button" class="primary" :disabled="source?.busy.value" @click="go">{{ label }}</button>
   <div v-if="prompt" class="prompt" role="status">
     <p>{{ copied ? 'Copied. Paste it to your agent:' : 'Paste this to your agent:' }}</p>
-    <pre>{{ prompt }}</pre>
+    <div class="prompt-row">
+      <pre>{{ prompt }}</pre>
+      <CopyButton :text="prompt" />
+    </div>
   </div>
 </template>

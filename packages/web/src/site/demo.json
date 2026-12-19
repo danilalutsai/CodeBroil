@@ -91,7 +91,7 @@
           "  return rel",
           "}",
           "",
-          "/**"
+          "/** Single-file components: what each block's lines need before them to be coloured right. */"
         ],
         "highlight": {
           "startLine": 46,
@@ -113,7 +113,7 @@
       "text": "Two wait calls overlap. What happens to the older one?",
       "excerpt": {
         "file": "packages/cli/src/session.ts",
-        "firstLine": 227,
+        "firstLine": 250,
         "lines": [
           "    const ready = this.nextEvent()",
           "    if (ready) return ready",
@@ -126,8 +126,8 @@
           "    let mine: (() => void) | undefined"
         ],
         "highlight": {
-          "startLine": 229,
-          "endLine": 233
+          "startLine": 252,
+          "endLine": 256
         }
       },
       "options": [
@@ -177,10 +177,10 @@
     {
       "id": "s1",
       "title": "Waiting without a timeout",
-      "explanation": "Agents cut off calls that take too long. So each wait is short, and the agent simply asks again. A new wait wakes the older one first.",
+      "explanation": "The agent has to wait for you, but agents cut off calls that take too long. So each wait is short: when the time is up it returns, and the agent simply asks again.\n\nOnly one call may wait at a time. If a new one arrives, this.wake?.() releases the older one first. Without that line, the older call could receive your click after the agent had already stopped listening to it.",
       "excerpt": {
         "file": "packages/cli/src/session.ts",
-        "firstLine": 227,
+        "firstLine": 250,
         "lines": [
           "    const ready = this.nextEvent()",
           "    if (ready) return ready",
@@ -193,8 +193,8 @@
           "    let mine: (() => void) | undefined"
         ],
         "highlight": {
-          "startLine": 229,
-          "endLine": 233
+          "startLine": 252,
+          "endLine": 256
         }
       },
       "keyTerms": [
@@ -207,7 +207,7 @@
     {
       "id": "s2",
       "title": "Saving without half a file",
-      "explanation": "The record goes to a temporary file, then a rename swaps it in. If the server crashes while writing, the old record is still whole.",
+      "explanation": "Every answer is saved at once, so a crash can come at any moment. The record is first written to a temporary file next to the real one. Then a rename swaps it in with a single move.\n\nWriting straight into the real file would be shorter, but a crash half-way would leave broken JSON and lose the whole run. This way you have either the old record or the new one, never a mix.",
       "excerpt": {
         "file": "packages/cli/src/store.ts",
         "firstLine": 85,
@@ -237,7 +237,7 @@
     {
       "id": "s3",
       "title": "Is that server still running?",
-      "explanation": "Signal 0 kills nothing: it only checks that a process exists. EPERM means it exists but belongs to someone else, so it counts as alive.",
+      "explanation": "A record stores the pid of the server that wrote it. To find runs that were cut off, the code asks the system whether that process still exists. Despite its name, process.kill with signal 0 kills nothing: it only checks.\n\nIf the call throws, the process is usually gone. EPERM is the exception: the process exists but belongs to another user. Treating every error as gone would mark a running quiz as abandoned.",
       "excerpt": {
         "file": "packages/cli/src/store.ts",
         "firstLine": 92,
@@ -271,7 +271,7 @@
     {
       "id": "s4",
       "title": "Files it refuses to show",
-      "explanation": "Three checks run in order: inside the project, no secret-looking name, not ignored by git. Only names are checked, so a key pasted into normal code still passes.",
+      "explanation": "Before any code reaches the page, its file passes several checks. It must be inside the project, must not have a name that looks secret, must exist, and must not be ignored by git. The first failed check throws an error the agent can read, so it picks another file.\n\nOnly names are checked, never the content. A key pasted into a normal code file still passes, so keep keys in files like .env.",
       "excerpt": {
         "file": "packages/cli/src/excerpt.ts",
         "firstLine": 44,
@@ -291,7 +291,7 @@
           "  return rel",
           "}",
           "",
-          "/**"
+          "/** Single-file components: what each block's lines need before them to be coloured right. */"
         ],
         "highlight": {
           "startLine": 46,
@@ -303,7 +303,7 @@
     {
       "id": "s5",
       "title": "One name per project",
-      "explanation": "The git remote names the project, so two clones share one history. origin wins; without any remote, the folder path is used.",
+      "explanation": "Your history is grouped by project, so each project needs one stable name. The address of its git remote works well: two clones in different folders get the same name and share one history.\n\nA repo can have several remotes, so origin wins when it exists and the first one listed is the fallback. Without any remote, the folder path is used. Then moving the folder starts a new history.",
       "excerpt": {
         "file": "packages/cli/src/store.ts",
         "firstLine": 56,

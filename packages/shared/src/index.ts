@@ -16,6 +16,8 @@ export interface Excerpt {
   /** 1-based number of the first line in `lines`. */
   firstLine: number
   lines: string[]
+  /** Earlier lines the highlighter needs to know where it is, e.g. `<script>`. Not shown. */
+  lead?: string[]
   highlight: { startLine: number; endLine: number }
 }
 

@@ -78,7 +78,7 @@ export function createPageApp(host: PageHost, webDir: string | undefined): Hono 
   action('/api/start', StartChoice, (choice) => host.start(choice))
   action('/api/answer', AnswerInput, (answer) => host.session.answer(answer))
   action('/api/end', z.object({}), () => host.session.endEarly())
-  action('/api/home', z.object({}), () => host.session.home({}))
+  action('/api/home', z.object({}), () => host.session.exit())
   action('/api/next', z.object({ mode: Mode }), ({ mode }) => host.next(mode))
 
   serveWeb(app, webDir)
