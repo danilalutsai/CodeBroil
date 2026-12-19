@@ -34,7 +34,7 @@ import { DEFAULT_MAX_TOKENS, inScope } from './size.js'
 import { codebroilHome, findRecords, gitSnapshot, projectKey, RecordFile } from './store.js'
 
 /** The package version; a test keeps it equal to package.json. */
-export const VERSION = '1.0.0'
+export const VERSION = '1.0.1'
 
 /** How long one wait_for_user call waits: under the ~60s tool timeout of Codex and Cursor CLI (ADR 0001). */
 export const DEFAULT_WAIT_MS = 45_000
