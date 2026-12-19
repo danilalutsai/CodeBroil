@@ -113,9 +113,9 @@
       "text": "Two wait calls overlap. What happens to the older one?",
       "excerpt": {
         "file": "packages/cli/src/session.ts",
-        "firstLine": 197,
+        "firstLine": 227,
         "lines": [
-          "    const ready = this.queue.shift()",
+          "    const ready = this.nextEvent()",
           "    if (ready) return ready",
           "    const until = this.nextUntil",
           "    if (until !== undefined && Date.now() >= until) return { type: 'closed' }",
@@ -126,8 +126,8 @@
           "    let mine: (() => void) | undefined"
         ],
         "highlight": {
-          "startLine": 199,
-          "endLine": 203
+          "startLine": 229,
+          "endLine": 233
         }
       },
       "options": [
@@ -180,9 +180,9 @@
       "explanation": "Agents cut off calls that take too long. So each wait is short, and the agent simply asks again. A new wait wakes the older one first.",
       "excerpt": {
         "file": "packages/cli/src/session.ts",
-        "firstLine": 197,
+        "firstLine": 227,
         "lines": [
-          "    const ready = this.queue.shift()",
+          "    const ready = this.nextEvent()",
           "    if (ready) return ready",
           "    const until = this.nextUntil",
           "    if (until !== undefined && Date.now() >= until) return { type: 'closed' }",
@@ -193,8 +193,8 @@
           "    let mine: (() => void) | undefined"
         ],
         "highlight": {
-          "startLine": 199,
-          "endLine": 203
+          "startLine": 229,
+          "endLine": 233
         }
       },
       "keyTerms": [

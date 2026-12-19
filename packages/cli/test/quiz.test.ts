@@ -105,6 +105,49 @@ describe('Interview quiz', () => {
     expect(await score()).toMatchObject({ points: 5.25, ratio: 1, grade: 'Interview-ready' })
   })
 
+  it('reports the score as it is when the agent hears of it, Notes included', async () => {
+    await h.begin()
+    await add(...times(5, question))
+    for (let i = 0; i < 4; i++) await h.page.answer('skip')
+    await h.page.answer('right', 'extra')
+    const event = await h.agent.wait()
+    if (event.type !== 'note_added') throw new Error(event.type)
+    const graded = await h.agent.call('grade_note', {
+      questionId: event.questionId,
+      accepted: true,
+      comment: 'Yes.',
+    })
+    expect(graded.text).toContain('1.25 / 5')
+    expect(await h.agent.wait()).toMatchObject({ type: 'completed', points: 1.25 })
+  })
+
+  it('still grades Notes of a run the user has left, into its own record', async () => {
+    await h.begin()
+    await add(...times(5, question))
+    for (let i = 0; i < 3; i++) await h.page.answer('wrong')
+    await h.page.answer('right', 'first note')
+    await h.page.answer('right', 'second note')
+    const first = await h.agent.wait()
+    const old = h.record().id
+    await h.page.post('api/next', { mode: 'learn' })
+    expect(await h.agent.wait()).toMatchObject({ type: 'started', mode: 'learn' })
+    const second = await h.agent.wait()
+    expect(second).toMatchObject({ type: 'note_added', note: 'second note' })
+    for (const event of [first, second]) {
+      if (event.type !== 'note_added') throw new Error(event.type)
+      const res = await h.agent.call('grade_note', {
+        questionId: event.questionId,
+        accepted: true,
+        comment: 'Yes.',
+      })
+      expect(res.isError).toBe(false)
+    }
+    expect((await h.page.state()).run?.mode).toBe('learn')
+    expect(h.record().id).not.toBe(old)
+    expect(h.record().events.map((e) => e.type)).toEqual(['started'])
+    expect(h.saved(old).events.filter((e) => e.type === 'note_graded')).toHaveLength(2)
+  })
+
   it('takes one answer per question', async () => {
     await h.begin()
     await add(...times(2, question))

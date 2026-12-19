@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { AgentEvent, PageState, RunRecord } from '@codebroil/shared'
@@ -128,6 +128,15 @@ export async function startHarness(root: string, options: Partial<CodebroilOptio
     agent,
     page,
     begin,
+    /** Any saved record by id, e.g. of a run the user has left. */
+    saved: (id: string) => {
+      const file = readdirSync(home, { recursive: true, encoding: 'utf8' })
+        .filter((f) => f.endsWith('.json'))
+        .map((f) => JSON.parse(readFileSync(join(home, f), 'utf8')) as RunRecord)
+        .find((r) => r.id === id)
+      if (!file) throw new Error(`no record ${id}`)
+      return file
+    },
     record: () => JSON.parse(readFileSync(codebroil.recordPath() ?? '', 'utf8')) as RunRecord,
     close: async () => {
       await client.close()

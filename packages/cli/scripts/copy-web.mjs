@@ -7,8 +7,10 @@ const to = fileURLToPath(new URL('../dist/web', import.meta.url))
 if (!existsSync(from)) throw new Error(`Build the web package first: ${from} is missing`)
 cpSync(from, to, { recursive: true })
 
-// npm shows the package's own README: use the repository's.
-cpSync(
-  fileURLToPath(new URL('../../../README.md', import.meta.url)),
-  fileURLToPath(new URL('../README.md', import.meta.url)),
-)
+// npm ships the package's own README and LICENSE: use the repository's.
+for (const file of ['README.md', 'LICENSE']) {
+  cpSync(
+    fileURLToPath(new URL(`../../../${file}`, import.meta.url)),
+    fileURLToPath(new URL(`../${file}`, import.meta.url)),
+  )
+}

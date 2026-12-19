@@ -13,6 +13,7 @@
     "cursor",
     "copilot"
   ],
+  "license": "MIT",
   "homepage": "https://danilalutsai.github.io/CodeBroil/",
   "repository": {
     "type": "git",

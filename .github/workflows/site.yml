@@ -1,6 +1,6 @@
 name: Site
 
-# Builds the public site (landing page and Demo replay) and deploys it to GitHub Pages.
+# Builds the public site (landing page and playable demo) and deploys it to GitHub Pages.
 # Runs once Pages is set to "GitHub Actions" and the repository variable DEPLOY_SITE is "true".
 on:
   push:
