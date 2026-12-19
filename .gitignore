@@ -7,3 +7,4 @@ test-results/
 playwright-report/
 dist-site/
 packages/cli/README.md
+packages/cli/LICENSE

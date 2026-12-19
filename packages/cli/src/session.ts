@@ -18,6 +18,12 @@ export class SessionError extends Error {}
 /** How long after the last wait the agent still counts as waiting: it is between two calls. */
 const BETWEEN_CALLS_MS = 10_000
 
+interface RunLog {
+  state: PageState
+  events: RecordEvent[]
+  save: (events: RecordEvent[]) => void
+}
+
 export interface NextWindow {
   /** After an Interview: the user looks at the result. */
   interviewMs: number
@@ -35,6 +41,8 @@ export class Session {
   private events: RecordEvent[] = []
   private save: (events: RecordEvent[]) => void = () => {}
   private queue: AgentEvent[] = []
+  /** Runs the user has left while the agent still owes them a Note grade. */
+  private left: RunLog[] = []
   private wake: (() => void) | undefined
   private lastWait = 0
   /** While set, the user can start a next run and the agent should keep waiting. */
@@ -71,21 +79,23 @@ export class Session {
     if (this.state.status === 'active') {
       throw new SessionError('A run is open on the page: finish it there first')
     }
+    this.leaveRun()
     this.state = { ...HOME, preselect: { ...this.state.preselect, ...preselect } }
-    this.queue = []
     this.nextUntil = undefined
   }
 
   /** The user pressed Start, or a next-run button. */
   start(run: Run): void {
     if (this.state.status === 'active') throw new SessionError('Already started')
+    this.leaveRun()
+    this.state = HOME
     this.events = []
     this.save = this.newRecorder()
-    this.queue = []
     this.nextUntil = undefined
     this.record({ type: 'started', ...run })
     const { mode, audience, count, scope, basedOn } = run
-    this.push({
+    // Ahead of Notes from the run before: the user is waiting for this one.
+    this.queue.unshift({
       type: 'started',
       mode,
       audience,
@@ -94,6 +104,15 @@ export class Session {
       rules: this.rulesFor(run),
       ...(basedOn && { basedOn }),
     })
+    this.wake?.()
+  }
+
+  /** Keep what the agent still has to grade; everything else about the old run is outdated. */
+  private leaveRun(): void {
+    if (this.state.questions.some(notePending)) {
+      this.left.push({ state: this.state, events: this.events, save: this.save })
+    }
+    this.queue = this.queue.filter((e) => e.type === 'note_added')
   }
 
   /** How many Questions or Steps the agent still has to send. */
@@ -173,11 +192,22 @@ export class Session {
     }
   }
 
-  /** From the agent; also allowed after the last answer. */
-  gradeNote(questionId: string, accepted: boolean, comment: string): void {
-    const q = this.state.questions.find((x) => x.id === questionId)
-    if (!q || !notePending(q)) throw new SessionError('There is no Note to grade on that question')
-    this.record({ type: 'note_graded', questionId, accepted, comment })
+  /** From the agent; also allowed after the last answer, or once the user started another run. */
+  gradeNote(questionId: string, accepted: boolean, comment: string): PageState {
+    const waits = (s: PageState) => s.questions.some((q) => q.id === questionId && notePending(q))
+    const event = { type: 'note_graded', questionId, accepted, comment } as const
+    if (waits(this.state)) {
+      this.record(event)
+      return this.state
+    }
+    const old = this.left.find((r) => waits(r.state))
+    if (!old) throw new SessionError('There is no Note to grade on that question')
+    const full = { ...event, at: new Date().toISOString() }
+    old.events.push(full)
+    old.state = applyEvent(old.state, full)
+    old.save(old.events)
+    this.left = this.left.filter((r) => r.state.questions.some(notePending))
+    return old.state
   }
 
   endEarly(): void {
@@ -194,7 +224,7 @@ export class Session {
   /** Resolve with the next event, or still_waiting after `ms`. Never waits longer (ADR 0001). */
   async waitForEvent(ms: number): Promise<AgentEvent> {
     this.lastWait = Date.now()
-    const ready = this.queue.shift()
+    const ready = this.nextEvent()
     if (ready) return ready
     const until = this.nextUntil
     if (until !== undefined && Date.now() >= until) return { type: 'closed' }
@@ -216,7 +246,7 @@ export class Session {
     })
     if (this.wake === mine) this.wake = undefined
     this.lastWait = Date.now()
-    const next = this.queue.shift()
+    const next = this.nextEvent()
     if (next) return next
     // Timers may fire a moment early: a wait that ran to the window's end closes it.
     if (timedOut && until !== undefined && wait < ms && this.nextUntil === until) {
@@ -224,6 +254,14 @@ export class Session {
       return { type: 'closed' }
     }
     return { type: 'still_waiting' }
+  }
+
+  private nextEvent(): AgentEvent | undefined {
+    const event = this.queue.shift()
+    if (event?.type !== 'completed') return event
+    // Notes may have been graded since the last answer.
+    const { points, outOf, grade } = scoreOf(this.state)
+    return { ...event, points, outOf, grade }
   }
 
   private push(event: AgentEvent) {

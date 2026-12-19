@@ -19,6 +19,7 @@ import {
   type StartChoice,
   StartSessionInput,
   type Step,
+  scoreOf,
   stateFromEvents,
   wordCount,
 } from '@codebroil/shared'
@@ -335,8 +336,13 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
     },
     guarded(async ({ questionId, accepted, comment }) => {
       checkWords('The comment', comment, LIMITS.noteComment)
-      session.gradeNote(questionId, accepted, comment)
-      return text('Note graded. Now call wait_for_user.')
+      const state = session.gradeNote(questionId, accepted, comment)
+      const { points, outOf, grade } = scoreOf(state)
+      const score =
+        state.status === 'ended'
+          ? ` That Interview's score is now ${points} / ${outOf} (${grade}).`
+          : ''
+      return text(`Note graded.${score} Now call wait_for_user.`)
     }),
   )
 
