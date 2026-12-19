@@ -117,21 +117,10 @@ export const StepInput = z.object({
 })
 export const AddStepsInput = z.object({ steps: z.array(StepInput).min(1).max(10) })
 
-export const GradeNoteInput = z.object({
-  questionId: z.string().min(1),
-  accepted: z
-    .boolean()
-    .describe('True only if the Note is correct and adds something to the answer'),
-  comment: z.string().trim().min(1).describe('Why, in at most 20 words'),
-})
-
-export const NOTE_MAX_CHARS = 300
-
 /** From the page. No choice means Skip. */
 export const AnswerInput = z.object({
   questionId: z.string().min(1),
   choice: z.number().int().min(0).max(3).optional(),
-  note: z.string().trim().max(NOTE_MAX_CHARS).optional(),
 })
 export type AnswerInput = z.infer<typeof AnswerInput>
 
@@ -155,7 +144,6 @@ export type AgentEvent =
       rules: string
       basedOn?: BasedOn[]
     }
-  | { type: 'note_added'; questionId: string; question: string; answer: string; note: string }
   | { type: 'completed'; points: number; outOf: number; grade: string }
   | { type: 'ended_early' }
   | { type: 'still_waiting' }

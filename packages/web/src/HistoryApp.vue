@@ -2,6 +2,7 @@
 import { AUDIENCES, formatPoints, type RecordSummary, type RunRecord } from '@codebroil/shared'
 import { computed, onMounted, ref } from 'vue'
 import { fetchHistory, fetchRecord } from './api'
+import { vRise } from './motion'
 import RecordView from './RecordView.vue'
 import ThemeSwitcher from './ThemeSwitcher.vue'
 
@@ -56,7 +57,7 @@ onMounted(async () => {
       <RecordView :record="selected" />
     </template>
 
-    <section v-else class="history">
+    <section v-else v-rise class="history">
       <h1>History</h1>
       <p v-if="records && !records.length" class="muted">
         Nothing yet. Tell your agent: “Use CodeBroil.”

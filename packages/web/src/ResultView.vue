@@ -10,6 +10,7 @@ import {
 } from '@codebroil/shared'
 import { computed } from 'vue'
 import CodeView from './CodeView.vue'
+import { useCounter, vRise } from './motion'
 import NextRun from './NextRun.vue'
 import QuestionCard from './QuestionCard.vue'
 import ScoreScale from './ScoreScale.vue'
@@ -17,14 +18,15 @@ import type { Source } from './source'
 
 const props = defineProps<{ state: PageState; source?: Source; recordId?: string }>()
 const score = computed(() => scoreOf(props.state))
+const points = useCounter(() => score.value.points, 0)
 const answered = computed(() => props.state.questions.filter((q) => q.answer))
 </script>
 
 <template>
   <section class="result">
-    <header class="result-head">
+    <header v-rise.children class="result-head">
       <h1>{{ score.grade }}</h1>
-      <p class="big-points">{{ formatPoints(score.points, false) }}<small> / {{ score.outOf }}</small></p>
+      <p class="big-points">{{ formatPoints(points, false) }}<small> / {{ score.outOf }}</small></p>
       <p v-if="state.run" class="muted">
         {{ AUDIENCES[state.run.audience].label }} · {{ state.run.scope.label }}
         <template v-if="state.ended === 'ended_early'"> · Ended early</template>
@@ -33,7 +35,6 @@ const answered = computed(() => props.state.questions.filter((q) => q.answer))
         <span data-outcome="right">✓ {{ score.right }} right ({{ formatPoints(score.right) }})</span>
         <span data-outcome="wrong">✕ {{ score.wrong }} wrong ({{ formatPoints(score.wrong * -0.5) }})</span>
         <span data-outcome="skipped">– {{ score.skipped }} skipped</span>
-        <span v-if="score.notePoints">Notes {{ formatPoints(score.notePoints) }}</span>
       </p>
     </header>
     <ScoreScale :state="state" />

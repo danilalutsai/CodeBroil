@@ -13,8 +13,6 @@ export interface Source {
   state: Ref<PageState>
   busy: Ref<boolean>
   error: Ref<string>
-  /** Notes are judged by the agent, so the demo has none. */
-  notes: boolean
   answer(input: AnswerInput): Promise<void>
   end(): Promise<void>
   /** Back to the main page, at any time. */
@@ -77,7 +75,6 @@ export function useLiveSource(): LiveSource {
     state,
     busy,
     error,
-    notes: true,
     start: (choice) => run(() => postStart(choice)),
     answer: (input) => run(() => postAnswer(input)),
     end: () => run(postEnd),

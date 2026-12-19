@@ -17,7 +17,6 @@ describe('the built codebroil binary', () => {
     expect(tools.map((t) => t.name).sort()).toEqual([
       'add_questions',
       'add_steps',
-      'grade_note',
       'open_page',
       'start_session',
       'wait_for_user',

@@ -97,32 +97,25 @@ test('Learn, then a quiz on it, with the real server, page and a scripted agent'
     await page.getByRole('button', { name: 'Yes, quiz me' }).click()
     expect((await quiz).basedOn).toHaveLength(5)
 
-    // The quiz: right with a Note, wrong, then skips
+    // The quiz: right, wrong, then skips
     await agent.call('add_questions', { questions: [1, 2, 3, 4, 5].map(question) })
-    const noted = agent.waitFor('note_added')
     await page.getByRole('radio', { name: 'correct 1' }).click()
-    await page.getByRole('button', { name: '+ Note (+0.25)' }).click()
-    await page.getByLabel('Add what your answer leaves out').fill('The check is strict')
     await page.getByRole('button', { name: 'Answer' }).click()
-    await expect(page.getByText('Your agent is checking it…')).toBeVisible()
-    const { questionId } = await noted
-    await agent.call('grade_note', { questionId, accepted: true, comment: 'True and new.' })
-    await expect(page.getByText('True and new.')).toBeVisible()
-    await expect(page.getByRole('meter')).toContainText('1.25 / 5 pts')
+    await expect(page.getByRole('meter')).toContainText('1 / 5 pts')
     await page.getByRole('button', { name: 'Next' }).click()
     await page.getByRole('radio', { name: 'trap a2' }).click()
     await page.getByRole('button', { name: 'Answer' }).click()
     await expect(page.getByText('50 is not greater than 50.')).toBeVisible()
-    await expect(page.getByRole('meter')).toContainText('0.75 / 5 pts')
+    await expect(page.getByRole('meter')).toContainText('0.5 / 5 pts')
     for (let i = 0; i < 3; i++) {
       await page.getByRole('button', { name: 'Next' }).click()
       await page.getByRole('button', { name: 'Skip' }).click()
     }
     await page.getByRole('button', { name: 'See result' }).click()
     await expect(page.getByText('✕ 1 wrong (−0.5)')).toBeVisible()
-    expect(await agent.waitFor('completed')).toMatchObject({ points: 0.75, outOf: 5 })
+    expect(await agent.waitFor('completed')).toMatchObject({ points: 0.5, outOf: 5 })
     await page.getByRole('button', { name: 'Back to main page' }).click()
-    await expect(page.getByRole('heading', { name: 'Know your code.' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Know your own code.' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Website' })).toBeVisible()
 
     // Leaving half-way: asks once when answers were given
@@ -147,7 +140,7 @@ test('Learn, then a quiz on it, with the real server, page and a scripted agent'
     await page.getByRole('button', { name: 'Stay' }).click()
     await page.getByRole('button', { name: 'Exit' }).click()
     await page.getByRole('button', { name: 'Leave' }).click()
-    await expect(page.getByRole('heading', { name: 'Know your code.' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Know your own code.' })).toBeVisible()
     await agent.waitFor('ended_early')
   } finally {
     await agent.close()

@@ -37,7 +37,6 @@ export function useDemo(mode: Mode, on: { next: (mode: Mode) => void; exit: () =
     state,
     busy: ref(false),
     error: ref(''),
-    notes: false,
     async answer({ questionId, choice }) {
       record({ type: 'answered', questionId, ...(choice !== undefined && { choice }) })
       if (state.value.questions.every((q) => q.answer))

@@ -9,7 +9,6 @@ export const LIMITS = {
   /** Lines of code shown beside one Question or Step. */
   citedLines: 20,
   keyTermMeaning: 15,
-  noteComment: 20,
 } as const
 
 const VOICE: Record<Audience, { words: string; about: string }> = {
@@ -55,7 +54,6 @@ export function rulesFor(audience: Audience, mode: Mode, count: number): string 
           'Exactly one option is correct, and the cited code must prove it. Never ask for an opinion.',
           'All four options have the same length, tone and precision. No jokes, no "all of the above", no "always"/"never" giveaways. The question must not give the answer away.',
           'Spread the questions over different parts of the scope. Never repeat one.',
-          `Notes: the user may add a Note to an answer. On note_added call grade_note. Accept only if the Note is correct and adds something the chosen option does not say. Length does not matter. Comment in at most ${LIMITS.noteComment} words.`,
         ]
       : [
           `Write ${count} steps with add_steps, in the order that is easiest to learn. Send the first 3 to 5 quickly, then batches of up to 10.`,

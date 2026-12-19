@@ -34,9 +34,6 @@ A prompt about a few cited lines with four options, A to D, of which exactly one
 **Explanation**:
 Why the correct option is right and where the trap is, shown after every answer.
 
-**Note**:
-An optional line the user adds to the option they chose. Accepted when it is correct and adds something to that answer.
-
 **Step**:
 One short explanation in **Learn**, about a few cited lines, with at most two **Key terms**.
 
@@ -49,7 +46,7 @@ A word a **Step** explains in plain words.
 How a **Question** went: right (+1), wrong (−0.5) or skipped (0).
 
 **Points**:
-The sum of all **Outcomes**, plus 0.25 for every accepted **Note** on a right answer.
+The sum of all **Outcomes**.
 
 **Grade**:
 **Points** as a share of one per **Question**: Not yet, Getting there (40%), Solid (70%), Interview-ready (90%). An **Interview** ended early is graded on the **Questions** reached.

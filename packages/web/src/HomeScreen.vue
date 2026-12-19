@@ -11,7 +11,10 @@ import {
 } from '@codebroil/shared'
 import { computed, onMounted, ref, watch } from 'vue'
 import { fetchScopes } from './api'
+import HomeInfo from './HomeInfo.vue'
+import HomeIntro from './HomeIntro.vue'
 import ModeButtons from './ModeButtons.vue'
+import { vRise } from './motion'
 
 const props = defineProps<{ preselect?: PageState['preselect']; busy: boolean }>()
 const emit = defineEmits<{ start: [choice: StartChoice] }>()
@@ -54,10 +57,10 @@ function start() {
 
 <template>
   <section class="home">
-    <h1>Know your code.</h1>
+    <HomeIntro />
     <ModeButtons v-model="mode" />
 
-    <form v-if="mode" class="setup" @submit.prevent="start">
+    <form v-if="mode" v-rise.children class="setup" @submit.prevent="start">
       <div class="field">
         <label for="scope">Which part?</label>
         <input
@@ -112,8 +115,6 @@ function start() {
       <button type="submit" class="primary big" :disabled="!ready || busy">Start</button>
     </form>
 
-    <p class="center muted small">
-      <a href="https://danilalutsai.github.io/CodeBroil/" target="_blank" rel="noopener">Website</a>
-    </p>
+    <HomeInfo installed />
   </section>
 </template>
