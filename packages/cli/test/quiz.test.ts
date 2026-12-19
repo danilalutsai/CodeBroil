@@ -1,4 +1,4 @@
-import { scoreOf, stateFromEvents } from '@codebroil/shared'
+import { type RecordEvent, scoreOf, stateFromEvents } from '@codebroil/shared'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { FILES, fixtureProject, question, startHarness, times } from './harness.js'
 
@@ -54,98 +54,6 @@ describe('Interview quiz', () => {
       (await h.page.state()).questions.map((q) => q.options.findIndex((o) => /^right/.test(o))),
     )
     expect(places.size).toBeGreaterThan(1)
-  })
-
-  it('adds 0.25 for a Note the agent accepts, without making the user wait', async () => {
-    await h.begin()
-    await add(...times(5, question))
-    await h.page.answer('right', 'It is also used in b')
-    const event = await h.agent.wait()
-    expect(event).toMatchObject({
-      type: 'note_added',
-      answer: 'right 1',
-      note: 'It is also used in b',
-    })
-    await h.page.answer('right')
-    if (event.type !== 'note_added') return
-    const grade = { questionId: event.questionId, accepted: true, comment: 'True and new.' }
-    expect((await h.agent.call('grade_note', grade)).isError).toBe(false)
-    expect((await score()).points).toBe(2.25)
-    expect((await h.agent.call('grade_note', grade)).text).toContain('no Note to grade')
-  })
-
-  it('gives nothing for a rejected Note, or for a Note on a wrong answer', async () => {
-    await h.begin()
-    await add(...times(5, question))
-    await h.page.answer('wrong', 'because of b')
-    expect(await h.agent.wait()).toEqual({ type: 'still_waiting' })
-    await h.page.answer('right', 'just because')
-    const event = await h.agent.wait()
-    if (event.type !== 'note_added') throw new Error(event.type)
-    await h.agent.call('grade_note', {
-      questionId: event.questionId,
-      accepted: false,
-      comment: 'Adds nothing.',
-    })
-    expect((await score()).points).toBe(0.5)
-  })
-
-  it('still grades the Note of the last answer', async () => {
-    await h.begin()
-    await add(...times(5, question))
-    for (let i = 0; i < 4; i++) await h.page.answer('right')
-    await h.page.answer('right', 'extra')
-    const event = await h.agent.wait()
-    if (event.type !== 'note_added') throw new Error(event.type)
-    await h.agent.call('grade_note', {
-      questionId: event.questionId,
-      accepted: true,
-      comment: 'Yes.',
-    })
-    expect(await score()).toMatchObject({ points: 5.25, ratio: 1, grade: 'Interview-ready' })
-  })
-
-  it('reports the score as it is when the agent hears of it, Notes included', async () => {
-    await h.begin()
-    await add(...times(5, question))
-    for (let i = 0; i < 4; i++) await h.page.answer('skip')
-    await h.page.answer('right', 'extra')
-    const event = await h.agent.wait()
-    if (event.type !== 'note_added') throw new Error(event.type)
-    const graded = await h.agent.call('grade_note', {
-      questionId: event.questionId,
-      accepted: true,
-      comment: 'Yes.',
-    })
-    expect(graded.text).toContain('1.25 / 5')
-    expect(await h.agent.wait()).toMatchObject({ type: 'completed', points: 1.25 })
-  })
-
-  it('still grades Notes of a run the user has left, into its own record', async () => {
-    await h.begin()
-    await add(...times(5, question))
-    for (let i = 0; i < 3; i++) await h.page.answer('wrong')
-    await h.page.answer('right', 'first note')
-    await h.page.answer('right', 'second note')
-    const first = await h.agent.wait()
-    const old = h.record().id
-    await h.page.post('api/next', { mode: 'learn' })
-    expect(await h.agent.wait()).toMatchObject({ type: 'started', mode: 'learn' })
-    const second = await h.agent.wait()
-    expect(second).toMatchObject({ type: 'note_added', note: 'second note' })
-    for (const event of [first, second]) {
-      if (event.type !== 'note_added') throw new Error(event.type)
-      const res = await h.agent.call('grade_note', {
-        questionId: event.questionId,
-        accepted: true,
-        comment: 'Yes.',
-      })
-      expect(res.isError).toBe(false)
-    }
-    expect((await h.page.state()).run?.mode).toBe('learn')
-    expect(h.record().id).not.toBe(old)
-    expect(h.record().events.map((e) => e.type)).toEqual(['started'])
-    expect(h.saved(old).events.filter((e) => e.type === 'note_graded')).toHaveLength(2)
   })
 
   it('takes one answer per question', async () => {
@@ -210,5 +118,17 @@ describe('Interview quiz', () => {
     const saved = stateFromEvents(h.record().events)
     expect(scoreOf(saved)).toEqual(await score())
     expect(saved.questions[1]?.answer).toEqual((await h.page.state()).questions[1]?.answer)
+  })
+
+  it('ignores Notes in records from before they were removed', () => {
+    const q = { id: 'q1', topic: 't', text: '?', options: ['a', 'b', 'c', 'd'], correct: 0 }
+    const old = [
+      { type: 'started', mode: 'interview', audience: 'junior_dev', count: 1 },
+      { type: 'questions', questions: [q] },
+      { type: 'answered', questionId: 'q1', choice: 0, note: 'extra' },
+      { type: 'note_graded', questionId: 'q1', accepted: true, comment: 'Yes.' },
+      { type: 'ended', reason: 'completed' },
+    ] as unknown as RecordEvent[]
+    expect(scoreOf(stateFromEvents(old))).toMatchObject({ points: 1, outOf: 1 })
   })
 })

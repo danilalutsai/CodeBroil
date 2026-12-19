@@ -1,6 +1,6 @@
 import type { PageState, QuizQuestion } from './record.js'
 
-export const POINTS = { right: 1, wrong: -0.5, note: 0.25 } as const
+export const POINTS = { right: 1, wrong: -0.5, skipped: 0 } as const
 
 export type Outcome = 'right' | 'wrong' | 'skipped'
 
@@ -11,15 +11,9 @@ export function outcomeOf(q: QuizQuestion): Outcome | undefined {
   return q.answer.choice === q.correct ? 'right' : 'wrong'
 }
 
-/** A Note can only add to a right answer. */
-export const notePending = (q: QuizQuestion) =>
-  outcomeOf(q) === 'right' && Boolean(q.answer?.note) && !q.noteGrade
-
 export function pointsOf(q: QuizQuestion): number {
   const outcome = outcomeOf(q)
-  if (outcome === 'wrong') return POINTS.wrong
-  if (outcome !== 'right') return 0
-  return POINTS.right + (q.noteGrade?.accepted ? POINTS.note : 0)
+  return outcome ? POINTS[outcome] : 0
 }
 
 /** The grading scale, as shares of one point per Question. */
@@ -32,7 +26,7 @@ export const GRADES = [
 
 export interface Score {
   points: number
-  /** One point per Question; Notes can push points above it. */
+  /** One point per Question. */
   outOf: number
   /** points / outOf, kept between 0 and 1. */
   ratio: number
@@ -41,7 +35,6 @@ export interface Score {
   wrong: number
   skipped: number
   answered: number
-  notePoints: number
 }
 
 /** An Interview ended early is graded on the Questions reached. */
@@ -61,7 +54,6 @@ export function scoreOf(state: PageState): Score {
     wrong: n('wrong'),
     skipped: n('skipped'),
     answered: answered.length,
-    notePoints: answered.filter((q) => pointsOf(q) > POINTS.right).length * POINTS.note,
   }
 }
 

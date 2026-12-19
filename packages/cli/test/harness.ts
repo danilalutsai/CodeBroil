@@ -97,12 +97,12 @@ export async function startHarness(root: string, options: Partial<CodebroilOptio
     state: async (): Promise<PageState> => (await fetch(url('api/state'))).json(),
     post,
     /** Answer the open Question: right, wrong, or skip. */
-    async answer(how: 'right' | 'wrong' | 'skip', note?: string) {
+    async answer(how: 'right' | 'wrong' | 'skip') {
       const open = (await page.state()).questions.find((q) => !q.answer)
       if (!open) throw new Error('no open question')
       const right = open.options.findIndex((o) => o.startsWith('right'))
       const choice = how === 'skip' ? undefined : how === 'right' ? right : (right + 1) % 4
-      return post('api/answer', { questionId: open.id, choice, note })
+      return post('api/answer', { questionId: open.id, choice })
     },
   }
 

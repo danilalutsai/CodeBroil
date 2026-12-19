@@ -5,7 +5,6 @@ import {
   type BasedOn,
   type Citation,
   type Excerpt,
-  GradeNoteInput,
   hideAnswers,
   type Mode,
   missed,
@@ -19,7 +18,6 @@ import {
   type StartChoice,
   StartSessionInput,
   type Step,
-  scoreOf,
   stateFromEvents,
   wordCount,
 } from '@codebroil/shared'
@@ -69,7 +67,7 @@ Flow:
 1. Call start_session right away. Do not read code yet: the user picks mode, part of the code, level and count on the page. Preselect only what they said in chat.
 2. Call wait_for_user until it returns started. It carries the choices and the rules.
 3. Read the code in scope, then send everything in batches: add_questions for an Interview, add_steps for Learn. The page grades the quiz itself.
-4. Keep calling wait_for_user. On note_added call grade_note. On started the user began another run: go to 3. Stop on closed.
+4. Keep calling wait_for_user. On started the user began another run: go to 3. Stop on closed.
 "still_waiting" only means the user is busy: call wait_for_user again. There is no time limit.
 If the user closed the page, call open_page.`
 
@@ -328,25 +326,6 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
   )
 
   server.registerTool(
-    'grade_note',
-    {
-      description:
-        'After note_added: say whether the Note is correct and adds something to the chosen answer. Accepted Notes earn extra points.',
-      inputSchema: GradeNoteInput.shape,
-    },
-    guarded(async ({ questionId, accepted, comment }) => {
-      checkWords('The comment', comment, LIMITS.noteComment)
-      const state = session.gradeNote(questionId, accepted, comment)
-      const { points, outOf, grade } = scoreOf(state)
-      const score =
-        state.status === 'ended'
-          ? ` That Interview's score is now ${points} / ${outOf} (${grade}).`
-          : ''
-      return text(`Note graded.${score} Now call wait_for_user.`)
-    }),
-  )
-
-  server.registerTool(
     'wait_for_user',
     {
       description: `Wait up to ${Math.round(waitMs / 1000)}s for the user and return exactly one event as JSON. On "still_waiting", call it again.`,
@@ -365,7 +344,6 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
               : ' Write one step per item of basedOn: the user got these wrong.'
             : ''
         }`,
-        note_added: 'Call grade_note.',
         completed:
           'The result is on the page. Keep calling wait_for_user: the user may start another run.',
         ended_early:

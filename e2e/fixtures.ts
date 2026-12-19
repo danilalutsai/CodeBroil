@@ -25,7 +25,7 @@ const record = (id: string, minute: number, events: RecordEvent[]): RunRecord =>
   events,
 })
 
-/** A finished quiz: one right with an accepted Note, one wrong, one skipped. */
+/** A finished quiz: one right, one wrong, one skipped. */
 export function sampleInterview(): RunRecord {
   const questions = [1, 2, 3].map((n) => ({
     id: `q${n}`,
@@ -40,8 +40,7 @@ export function sampleInterview(): RunRecord {
   return record('sample-interview', 0, [
     { at: at(0), type: 'started', mode: 'interview', audience: 'senior_dev', count: 3, scope },
     { at: at(1), type: 'questions', questions },
-    { at: at(2), type: 'answered', questionId: 'q1', choice: 1, note: 'The check is strict' },
-    { at: at(3), type: 'note_graded', questionId: 'q1', accepted: true, comment: 'True and new.' },
+    { at: at(2), type: 'answered', questionId: 'q1', choice: 1 },
     { at: at(4), type: 'answered', questionId: 'q2', choice: 0 },
     { at: at(5), type: 'answered', questionId: 'q3' },
     { at: at(5), type: 'ended', reason: 'completed' },

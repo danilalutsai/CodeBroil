@@ -7,12 +7,14 @@ test.beforeAll(async () => {
 })
 test.afterAll(() => site.close())
 
-test('the website is short and shows how to install', async ({ page, context }) => {
+test('the website says what it is for and shows how to install', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.goto(site.url)
   const words = (await page.locator('main').innerText()).split(/\s+/).length
-  expect(words).toBeLessThan(100)
+  expect(words).toBeLessThan(260)
   await expect(page.getByText('claude mcp add codebroil -- npx -y codebroil')).toBeVisible()
+  await expect(page.getByText('the app you built with AI')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'GitHub' })).toHaveAttribute('target', '_blank')
   await page.getByRole('button', { name: 'Codex' }).click()
   await expect(page.getByText('[mcp_servers.codebroil]')).toBeVisible()
   await page.getByRole('button', { name: 'Copy' }).click()

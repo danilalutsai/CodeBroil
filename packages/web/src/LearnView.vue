@@ -2,6 +2,7 @@
 import { AUDIENCES, type PageState } from '@codebroil/shared'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import CodeView from './CodeView.vue'
+import { vRise } from './motion'
 import NextRun from './NextRun.vue'
 import type { Source } from './source'
 
@@ -81,7 +82,7 @@ watch([() => steps.value.length, writing], () => nextTick(onScroll))
 
       <div>
         <div ref="list">
-          <article v-for="(s, i) in steps" :key="s.id" class="step">
+          <article v-for="(s, i) in steps" :key="s.id" v-rise.scroll class="step">
             <h2><span class="step-n">{{ i + 1 }}</span> {{ s.title }}</h2>
             <div class="split">
               <CodeView :excerpt="s.excerpt" />
@@ -99,7 +100,7 @@ watch([() => steps.value.length, writing], () => nextTick(onScroll))
         </div>
 
         <p v-if="writing" class="empty-inline muted"><span class="pulse" /> Writing more…</p>
-        <div v-else class="cta finish">
+        <div v-else v-rise.scroll class="cta finish">
           <h2>{{ declined ? 'Done.' : 'Quiz yourself on this?' }}</h2>
           <div v-if="!declined" class="actions">
             <NextRun

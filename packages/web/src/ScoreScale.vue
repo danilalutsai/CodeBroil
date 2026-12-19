@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { formatPoints, GRADES, outcomeOf, type PageState, scoreOf } from '@codebroil/shared'
 import { computed } from 'vue'
+import { useCounter } from './motion'
 
 const props = defineProps<{ state: PageState }>()
 
 const score = computed(() => scoreOf(props.state))
+const points = useCounter(() => score.value.points)
 const bands = GRADES.map((g, i) => ({ ...g, width: (GRADES[i + 1]?.from ?? 1) - g.from }))
 const total = computed(() => props.state.run?.count ?? 0)
 const segments = computed(() =>
@@ -28,7 +30,7 @@ const segments = computed(() =>
     >
       <p class="scale-head">
         <span>{{ score.grade }}</span>
-        <strong class="points">{{ formatPoints(score.points, false) }}<small> / {{ score.outOf }} pts</small></strong>
+        <strong class="points">{{ formatPoints(points, false) }}<small> / {{ score.outOf }} pts</small></strong>
       </p>
       <div class="track">
         <span v-for="b in bands" :key="b.label" class="band" :style="{ flexGrow: b.width }" />

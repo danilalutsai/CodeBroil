@@ -14,8 +14,7 @@ export interface QuizQuestion {
   correct?: number
   explanation?: string
   /** Set once answered. No choice means Skipped. */
-  answer?: { choice?: number; note?: string }
-  noteGrade?: { accepted: boolean; comment: string }
+  answer?: { choice?: number }
 }
 
 /** One explanation in Learn. */
@@ -48,8 +47,7 @@ export type RecordEvent = { at: string } & (
   | ({ type: 'started' } & Run)
   | { type: 'questions'; questions: QuizQuestion[] }
   | { type: 'steps'; steps: Step[] }
-  | { type: 'answered'; questionId: string; choice?: number; note?: string }
-  | { type: 'note_graded'; questionId: string; accepted: boolean; comment: string }
+  | { type: 'answered'; questionId: string; choice?: number }
   | { type: 'ended'; reason: 'completed' | 'ended_early' }
 )
 
@@ -128,15 +126,12 @@ export function applyEvent(state: PageState, e: RecordEvent): PageState {
       return { ...state, steps: [...state.steps, ...e.steps] }
     case 'answered':
       return patch(state, e.questionId, {
-        answer: {
-          ...(e.choice !== undefined && { choice: e.choice }),
-          ...(e.note && { note: e.note }),
-        },
+        answer: { ...(e.choice !== undefined && { choice: e.choice }) },
       })
-    case 'note_graded':
-      return patch(state, e.questionId, { noteGrade: { accepted: e.accepted, comment: e.comment } })
     case 'ended':
       return { ...state, status: 'ended', ended: e.reason }
+    default:
+      return state // records from before 1.1 may hold events that no longer exist
   }
 }
 

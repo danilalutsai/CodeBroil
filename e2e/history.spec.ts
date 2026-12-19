@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { homeWith, openHistory, sampleInterview, sampleLearn } from './fixtures'
 
-test('the history shows points, answers and notes, and gives a prompt for the next run', async ({
+test('the history shows points and answers, and gives a prompt for the next run', async ({
   page,
   context,
 }) => {
@@ -12,13 +12,13 @@ test('the history shows points, answers and notes, and gives a prompt for the ne
     await page.goto(url)
     const row = page.getByRole('button', { name: /Interview/ })
     await expect(row).toContainText('Senior dev · src')
-    await expect(row).toContainText('0.75 / 3 pts')
+    await expect(row).toContainText('0.5 / 3 pts')
     await row.click()
     await expect(page.getByRole('heading', { name: 'Not yet' })).toBeVisible()
     await expect(page.getByText('✓ 1 right (+1)')).toBeVisible()
     await expect(page.getByText('✕ 1 wrong (−0.5)')).toBeVisible()
     await page.getByText('1. Question number 1?').click()
-    await expect(page.getByText('True and new.')).toBeVisible()
+    await expect(page.getByText('50 is not greater than 50.').first()).toBeVisible()
     await page.getByRole('button', { name: 'Learn what I missed' }).click()
     await expect(page.getByRole('status').filter({ hasText: 'start_session' })).toContainText(
       'Copied',

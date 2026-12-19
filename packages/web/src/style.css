@@ -166,8 +166,7 @@ button:disabled {
 .actions .end {
   margin-left: auto;
 }
-input:not([type="radio"]),
-textarea {
+input:not([type="radio"]) {
   width: 100%;
   box-sizing: border-box;
   font: inherit;
@@ -176,9 +175,6 @@ textarea {
   border: 1px solid var(--border-strong);
   background: var(--surface);
   color: var(--fg);
-}
-textarea {
-  resize: vertical;
 }
 .pills,
 .chips {
@@ -226,9 +222,18 @@ textarea {
   max-width: 640px;
   margin: 8vh auto 0;
 }
-.home h1 {
-  font-size: clamp(2.2rem, 6vw, 3.2rem);
+.intro {
   text-align: center;
+}
+.intro h1 {
+  font-size: clamp(2.2rem, 6vw, 3.2rem);
+}
+.tagline {
+  font-size: 1.25rem;
+  margin: 0.8rem 0;
+}
+.home .center {
+  margin-top: 0;
 }
 .home em {
   font-style: normal;
@@ -279,6 +284,82 @@ textarea {
 .field .chips,
 .field .small {
   margin-top: 0.5rem;
+}
+
+/* What it is for, how to use it */
+.info {
+  max-width: 640px;
+  margin: 4rem auto 0;
+}
+.info section {
+  margin-bottom: 3.5rem;
+}
+.info h2 {
+  margin-bottom: 1rem;
+}
+.info h3 {
+  margin: 0 0 0.2rem;
+  font-size: 1rem;
+}
+.cards,
+.guide {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1rem;
+}
+.cards li {
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 0.92rem;
+}
+.cards h3 {
+  color: var(--brand);
+}
+.guide {
+  counter-reset: step;
+}
+.guide > li {
+  counter-increment: step;
+  position: relative;
+  padding: 0 0 1.5rem 2.8rem;
+}
+.guide > li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: -0.1rem;
+  display: grid;
+  place-items: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-weight: 700;
+}
+.guide .pills {
+  margin-top: 0.8rem;
+}
+.more summary {
+  margin-bottom: 0.8rem;
+  cursor: pointer;
+  color: var(--brand);
+}
+.info footer {
+  display: flex;
+  justify-content: center;
+  gap: 1.5rem;
+  margin-bottom: 1rem;
+}
+.info footer a {
+  color: inherit;
 }
 
 /* Code beside text */
@@ -550,12 +631,6 @@ textarea {
   white-space: nowrap;
   color: var(--c, var(--muted));
   border: 1px solid currentcolor;
-}
-.note {
-  margin-top: 0.6rem;
-  padding-top: 0.6rem;
-  border-top: 1px solid var(--border);
-  overflow-wrap: anywhere;
 }
 .legend {
   margin-top: 1rem;
@@ -895,24 +970,10 @@ textarea {
 }
 
 /* Website */
-.site > .home {
-  text-align: center;
-}
-.tagline {
-  font-size: 1.2rem;
-  margin-top: 0.8rem;
-}
 .demo {
   margin-top: 3rem;
   padding-top: 1rem;
   border-top: 1px solid var(--border);
-}
-.install {
-  max-width: 640px;
-  margin: 5rem auto 0;
-}
-.install h2 {
-  margin-bottom: 0.8rem;
 }
 .snippet {
   margin: 1rem 0;
@@ -933,14 +994,6 @@ textarea {
   font:
     0.85rem / 1.5 ui-monospace,
     monospace;
-}
-.site footer {
-  text-align: center;
-  margin: 4rem 0 1rem;
-}
-.site footer a,
-.home .center a {
-  color: inherit;
 }
 
 /* Theme switcher */
