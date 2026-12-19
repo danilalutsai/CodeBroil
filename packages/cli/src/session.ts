@@ -1,326 +1,233 @@
-import { randomUUID } from 'node:crypto'
 import {
   type AgentEvent,
   type AnswerInput,
-  type Audience,
   applyEvent,
-  type Excerpt,
-  type FeedbackView,
+  HOME,
   type NewRecordEvent,
+  notePending,
   type PageState,
-  type RecapPart,
+  type QuizQuestion,
   type RecordEvent,
-  type SessionKind,
-  type SessionLink,
-  type StartChoice,
-  type StudyAdvice,
-  type Topic,
+  type Run,
+  type Step,
+  scoreOf,
 } from '@codebroil/shared'
 
 export class SessionError extends Error {}
 
+/** How long after the last wait the agent still counts as waiting: it is between two calls. */
+const BETWEEN_CALLS_MS = 10_000
+
+export interface NextWindow {
+  /** After an Interview: the user looks at the result. */
+  interviewMs: number
+  /** After the last Step was written: the user still has to read them all. */
+  learnMs: number
+}
+
 /**
- * The current Interview, shared by the agent-facing tools and the page.
- * Every change is a RecordEvent: the page state is derived from them, and they are
- * handed to `onEvent` so the Interview record can be saved after each one.
- * The page only reads state and posts user actions; the agent only receives AgentEvents.
+ * The current run, shared by the agent-facing tools and the page. Runs follow each other
+ * in one Session, so the agent keeps one queue of events whatever the user starts next.
+ * Every change is a RecordEvent: the page state is derived from them and the record saved.
  */
 export class Session {
-  private state: PageState = { status: 'idle' }
-  private agentEvents: AgentEvent[] = []
+  private state: PageState = HOME
+  private events: RecordEvent[] = []
+  private save: (events: RecordEvent[]) => void = () => {}
+  private queue: AgentEvent[] = []
   private wake: (() => void) | undefined
-  /** After a Recap or a Report: until when the user's next step reaches the waiting agent. */
-  private followUp: { until: number; done: boolean } | undefined
   private lastWait = 0
+  /** While set, the user can start a next run and the agent should keep waiting. */
+  private nextUntil: number | undefined
 
-  /**
-   * @param rulesFor the agent-facing rules for an Audience, sent with the started event.
-   * @param onEvent called after every recorded event, with the event list so far.
-   */
   constructor(
-    private readonly rulesFor: (audience: Audience, kind: SessionKind) => string,
-    private readonly onEvent: (events: RecordEvent[]) => void = () => {},
+    private readonly newRecorder: () => (events: RecordEvent[]) => void,
+    private readonly rulesFor: (run: Run) => string,
+    private readonly window: NextWindow,
   ) {}
 
-  private readonly events: RecordEvent[] = []
-
   getState(): PageState {
-    return this.state
+    const { status, run, steps } = this.state
+    const over =
+      status === 'ended' || (run?.mode === 'learn' && steps.length >= (run?.count ?? Infinity))
+    return { ...this.state, ...(over && { next: this.agentWaits() ? 'live' : 'copy' }) }
+  }
+
+  /** Whether a click on the page reaches the agent now. */
+  agentWaits(): boolean {
+    if (this.nextUntil !== undefined && Date.now() >= this.nextUntil) return false
+    return this.wake !== undefined || Date.now() - this.lastWait < BETWEEN_CALLS_MS
   }
 
   private record(event: NewRecordEvent): void {
     const full = { ...event, at: new Date().toISOString() } as RecordEvent
     this.events.push(full)
     this.state = applyEvent(this.state, full)
-    this.onEvent(this.events)
+    this.save(this.events)
   }
 
-  /**
-   * From the agent: open (or update) the start screen. Topics may come later;
-   * they can be re-declared until the user presses Start.
-   */
-  setUp(
-    kind: SessionKind,
-    topics: Topic[] | undefined,
-    focus: string | undefined,
-    audience: Audience | undefined,
-    link: { from?: SessionLink; note?: string } = {},
-  ) {
-    const { status } = this.state
-    const current = this.kind()
-    if (status !== 'idle' && status !== 'setup') {
-      throw new SessionError(
-        `${current === 'recap' ? 'A Recap' : 'An Interview'} is already running: end or finish the current one before starting another`,
-      )
+  /** From the agent: show the main screen. */
+  home(preselect: NonNullable<PageState['preselect']>): void {
+    if (this.state.status === 'active') {
+      throw new SessionError('A run is open on the page: finish it there first')
     }
-    if (status === 'setup' && current !== kind) {
-      throw new SessionError(
-        `The start screen is set up for ${current === 'recap' ? 'a Recap: call start_recap' : 'an Interview: call start_interview'}`,
-      )
-    }
-    this.record({
-      type: 'setup',
-      ...(kind === 'recap' && { kind }),
-      ...(topics && { topics }),
-      ...(focus && { focus }),
-      ...(audience && { preselectedAudience: audience }),
-      ...(link.from && { from: link.from }),
-      ...(link.note && { note: link.note }),
+    this.state = { ...HOME, preselect: { ...this.state.preselect, ...preselect } }
+    this.queue = []
+    this.nextUntil = undefined
+  }
+
+  /** The user pressed Start, or a next-run button. */
+  start(run: Run): void {
+    if (this.state.status === 'active') throw new SessionError('Already started')
+    this.events = []
+    this.save = this.newRecorder()
+    this.queue = []
+    this.nextUntil = undefined
+    this.record({ type: 'started', ...run })
+    const { mode, audience, count, scope, basedOn } = run
+    this.push({
+      type: 'started',
+      mode,
+      audience,
+      count,
+      scope,
+      rules: this.rulesFor(run),
+      ...(basedOn && { basedOn }),
     })
   }
 
-  /** From the page: the user pressed Start. */
-  start(choice: StartChoice): void {
-    if (this.state.status !== 'setup') throw new SessionError('The Interview has already started')
-    if (!this.state.topics) throw new SessionError('The Topics are not ready yet')
-    const kind = this.kind()
-    if (kind === 'interview' && !choice.count) throw new SessionError('Pick a Question count')
-    const started = kind === 'recap' ? { audience: choice.audience } : choice
-    this.record({ type: 'started', ...started })
-    this.push({ type: 'started', ...started, rules: this.rulesFor(choice.audience, kind) })
+  /** How many Questions or Steps the agent still has to send. */
+  remaining(): number {
+    const { status, run, questions, steps } = this.state
+    if (status !== 'active' || !run) return 0
+    return run.count - (run.mode === 'interview' ? questions.length : steps.length)
   }
 
-  kind(): SessionKind {
-    return this.state.kind ?? 'interview'
-  }
-
-  /** Over: the Recap was sent, or the Interview ended. A new session may start. */
-  finished(): boolean {
-    return this.state.status === 'recap' || this.state.status === 'ended'
-  }
-
-  /** Open the follow-up window: for `ms`, wait_for_answer can return the user's next step. */
-  openFollowUp(ms: number): void {
-    this.followUp = { until: Date.now() + ms, done: false }
-  }
-
-  /** Whether a click on the page reaches the agent now: the window is open and the agent is waiting. */
-  followUpLive(): boolean {
-    const f = this.followUp
-    if (!f || f.done || Date.now() >= f.until) return false
-    return this.wake !== undefined || Date.now() - this.lastWait < 10_000
-  }
-
-  /** Whether the page should offer next steps at all (live, or as a prompt to copy). */
-  followUpOpened(): boolean {
-    return this.followUp !== undefined
-  }
-
-  /** An event the agent has not picked up yet, if any. */
-  takeEvent(): AgentEvent | undefined {
-    return this.agentEvents.shift()
-  }
-
-  /** From the page, through the server: hand the user's next step to the waiting agent. */
-  requestNext(event: AgentEvent): void {
-    if (!this.followUp || !this.followUpLive()) {
-      throw new SessionError('Your agent is no longer waiting: copy the prompt instead')
-    }
-    this.followUp.done = true
-    this.push(event)
-  }
-
-  /** From the agent: the Recap, one part per Topic. Sent once. */
-  showRecap(parts: RecapPart[]): void {
-    this.assertRecapOpen()
-    this.record({ type: 'recap', parts })
-  }
-
-  /** Throws unless this is a started Recap still waiting for its parts. */
-  assertRecapOpen(): void {
-    if (this.kind() !== 'recap') {
-      throw new SessionError('This is an Interview, not a Recap: ask Questions with ask_question')
-    }
-    const { status } = this.state
-    if (status === 'idle' || status === 'setup') {
+  /** The active run, if it takes `n` more items of this mode. */
+  accept(mode: Run['mode'], n: number): Run {
+    const { status, run } = this.state
+    if (status === 'ended') throw new SessionError('This run has ended: call wait_for_user')
+    if (status !== 'active' || !run) {
       throw new SessionError(
-        'The user has not pressed Start yet: call wait_for_answer until it returns a started event',
+        'The user has not pressed Start: call start_session, then wait_for_user until started',
       )
     }
-    if (status === 'recap') throw new SessionError('The Recap was already sent')
-  }
-
-  /** The declared Topic with this name (case-insensitive), or an error the agent can act on. */
-  topic(name: string): Topic {
-    const topics = this.state.topics ?? []
-    const found = topics.find((t) => t.name.toLowerCase() === name.trim().toLowerCase())
-    if (!found) {
+    if (run.mode !== mode) {
       throw new SessionError(
-        `"${name}" is not a declared Topic. Use one of: ${topics.map((t) => t.name).join(', ')}`,
+        `The user chose ${run.mode === 'learn' ? 'Learn: use add_steps' : 'Interview: use add_questions'}`,
       )
     }
-    return found
-  }
-
-  askQuestion(topic: string, text: string, excerpts: Excerpt[]): string {
-    if (this.kind() === 'recap') {
-      throw new SessionError('This is a Recap, not an Interview: send it with show_recap')
+    if (n > this.remaining()) {
+      throw new SessionError(`Only ${this.remaining()} more needed (${run.count} in total)`)
     }
-    const { status } = this.state
-    if (status === 'ended') {
-      throw new SessionError('The Interview has ended: call finish_interview instead')
-    }
-    if (status === 'idle' || status === 'setup') {
-      throw new SessionError(
-        'The user has not pressed Start yet: call start_interview first, then wait_for_answer until it returns a started event',
-      )
-    }
-    if (status === 'waiting_for_answer' || status === 'waiting_for_feedback') {
-      throw new SessionError(
-        'A Question is still open: wait for its answer and send Feedback before asking the next one',
-      )
-    }
-    const id = randomUUID()
-    const number = (this.state.question?.number ?? 0) + 1
-    this.record({ type: 'question', id, number, topic, text, excerpts })
-    return id
+    return run
   }
 
-  /** The open Question the page refers to, or an error if it moved on. */
-  private openQuestion(questionId: string) {
-    const { question, status } = this.state
-    if (!question || question.id !== questionId) {
-      throw new SessionError('That Question is no longer current')
-    }
-    if (status !== 'waiting_for_answer') throw new SessionError('This Question is already answered')
-    return question
+  addQuestions(questions: QuizQuestion[]): void {
+    this.accept('interview', questions.length)
+    this.record({ type: 'questions', questions })
   }
 
-  /** From the page. The first Answer (or Skip) for a Question wins; later ones are rejected. */
-  submitAnswer({ questionId, answer }: AnswerInput): void {
-    this.openQuestion(questionId)
-    this.record({ type: 'answered', questionId, answer })
-    this.push({ type: 'answered', questionId, answer })
-  }
-
-  /** From the page: the user declines to answer. The Outcome is Skipped, not a weak Verdict. */
-  skip(questionId: string): void {
-    this.openQuestion(questionId)
-    this.record({ type: 'skipped', questionId })
-    this.push({ type: 'skipped', questionId })
-  }
-
-  /** From the page: one Hint per Question. */
-  requestHint(questionId: string): void {
-    const question = this.openQuestion(questionId)
-    if (question.hintRequested) throw new SessionError('Only one Hint per Question')
-    this.record({ type: 'hint_requested', questionId })
-    this.push({ type: 'hint_requested', questionId })
-  }
-
-  /** From the agent, answering hint_requested. */
-  showHint(text: string): void {
-    const { question, status } = this.state
-    if (
-      !question?.hintRequested ||
-      question.hint !== undefined ||
-      status !== 'waiting_for_answer'
-    ) {
-      throw new SessionError(
-        'The user has not asked for a Hint on the open Question (or already got one); only send a Hint after a hint_requested event',
-      )
-    }
-    this.record({ type: 'hint', questionId: question.id, text })
-  }
-
-  /** Whether the open Question was skipped; undefined if no Question waits for Feedback. */
-  awaitingFeedback(): { skipped: boolean } | undefined {
-    if (this.state.status !== 'waiting_for_feedback') return undefined
-    return { skipped: this.state.skipped === true }
-  }
-
-  showFeedback(feedback: FeedbackView): void {
-    const { status, question } = this.state
-    if (status !== 'waiting_for_feedback' || !question) {
-      throw new SessionError('There is no answered or skipped Question waiting for Feedback')
-    }
-    this.record({ type: 'feedback', questionId: question.id, feedback })
-    if ((this.state.outcomes?.length ?? 0) >= (this.state.interview?.count ?? Infinity)) {
+  addSteps(steps: Step[]): void {
+    this.accept('learn', steps.length)
+    this.record({ type: 'steps', steps })
+    if (this.remaining() === 0) {
+      // The explanations are written; reading them is up to the user.
       this.record({ type: 'ended', reason: 'completed' })
+      this.nextUntil = Date.now() + this.window.learnMs
     }
   }
 
-  /** From the page: stop now. Questions without an Outcome are not counted. */
+  /** From the page. The first answer wins; no choice means Skip. */
+  answer({ questionId, choice, note }: AnswerInput): void {
+    const open = this.state.questions.find((q) => !q.answer)
+    if (this.state.status !== 'active' || !open || open.id !== questionId) {
+      throw new SessionError('That question is no longer open')
+    }
+    const kept = choice === undefined ? undefined : note
+    this.record({
+      type: 'answered',
+      questionId,
+      ...(choice !== undefined && { choice }),
+      ...(kept && { note: kept }),
+    })
+    const answered = this.state.questions.find((q) => q.id === questionId)
+    if (kept && answered && notePending(answered)) {
+      this.push({
+        type: 'note_added',
+        questionId,
+        question: answered.text,
+        answer: answered.options[choice ?? 0] ?? '',
+        note: kept,
+      })
+    }
+    const score = scoreOf(this.state)
+    if (score.answered >= (this.state.run?.count ?? Infinity)) {
+      this.end('completed')
+      this.push({
+        type: 'completed',
+        points: score.points,
+        outOf: score.outOf,
+        grade: score.grade,
+      })
+    }
+  }
+
+  /** From the agent; also allowed after the last answer. */
+  gradeNote(questionId: string, accepted: boolean, comment: string): void {
+    const q = this.state.questions.find((x) => x.id === questionId)
+    if (!q || !notePending(q)) throw new SessionError('There is no Note to grade on that question')
+    this.record({ type: 'note_graded', questionId, accepted, comment })
+  }
+
   endEarly(): void {
-    if (this.kind() === 'recap') throw new SessionError('A Recap has nothing to end early')
-    const { status } = this.state
-    if (status === 'idle' || status === 'setup')
-      throw new SessionError('The Interview has not started')
-    if (status === 'ended') throw new SessionError('The Interview has already ended')
-    this.record({ type: 'ended', reason: 'ended_early' })
+    if (this.state.status !== 'active') throw new SessionError('Nothing to end')
+    this.end('ended_early')
     this.push({ type: 'ended_early' })
   }
 
-  /** From the agent, after the end: advice for the Study next Topics. Sent once. */
-  giveAdvice(items: StudyAdvice[]): void {
-    if (this.state.status !== 'ended') {
-      throw new SessionError('The Interview has not ended yet: keep asking Questions')
-    }
-    if (this.state.advice) throw new SessionError('Study next advice was already sent')
-    this.record({ type: 'advice', items })
+  private end(reason: 'completed' | 'ended_early') {
+    this.record({ type: 'ended', reason })
+    this.nextUntil = Date.now() + this.window.interviewMs
   }
 
-  /** Resolve with the next event, or still_waiting after `ms`. Never waits longer. */
+  /** Resolve with the next event, or still_waiting after `ms`. Never waits longer (ADR 0001). */
   async waitForEvent(ms: number): Promise<AgentEvent> {
-    const ready = this.agentEvents.shift()
-    if (ready) return ready
-    const f = this.followUp
-    if (f && (f.done || Date.now() >= f.until)) {
-      f.done = true
-      return { type: 'closed' }
-    }
     this.lastWait = Date.now()
-    const wait = f ? Math.min(ms, f.until - Date.now()) : ms
-    // Only one call waits at a time: an older call returns still_waiting, so no event is lost.
+    const ready = this.queue.shift()
+    if (ready) return ready
+    const until = this.nextUntil
+    if (until !== undefined && Date.now() >= until) return { type: 'closed' }
+    // Only one call waits at a time: an older one returns still_waiting, so no event is lost.
     this.wake?.()
-    let wakeOf: (() => void) | undefined
+    const wait = until === undefined ? ms : Math.min(ms, until - Date.now())
     let timedOut = false
+    let mine: (() => void) | undefined
     await new Promise<void>((resolve) => {
       const timer = setTimeout(() => {
         timedOut = true
-        done()
+        resolve()
       }, wait)
-      wakeOf = done
-      function done() {
+      mine = () => {
         clearTimeout(timer)
         resolve()
       }
-      this.wake = done
+      this.wake = mine
     })
-    if (this.wake === wakeOf) this.wake = undefined
+    if (this.wake === mine) this.wake = undefined
     this.lastWait = Date.now()
-    const next = this.agentEvents.shift()
+    const next = this.queue.shift()
     if (next) return next
     // Timers may fire a moment early: a wait that ran to the window's end closes it.
-    if (f && ((timedOut && wait < ms) || Date.now() >= f.until)) {
-      f.done = true
+    if (timedOut && until !== undefined && wait < ms && this.nextUntil === until) {
+      this.nextUntil = 0
       return { type: 'closed' }
     }
     return { type: 'still_waiting' }
   }
 
   private push(event: AgentEvent) {
-    this.agentEvents.push(event)
+    this.queue.push(event)
     this.wake?.()
   }
 }

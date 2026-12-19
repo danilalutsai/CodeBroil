@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { AUDIENCES, type InterviewRecord, type RecordSummary } from '@codebroil/shared'
+import { AUDIENCES, formatPoints, type RecordSummary, type RunRecord } from '@codebroil/shared'
 import { computed, onMounted, ref } from 'vue'
 import { fetchHistory, fetchRecord } from './api'
 import RecordView from './RecordView.vue'
 import ThemeSwitcher from './ThemeSwitcher.vue'
 
 const records = ref<RecordSummary[]>()
-const selected = ref<InterviewRecord>()
+const selected = ref<RunRecord>()
 const error = ref('')
 
 const STATUS = {
@@ -51,15 +51,15 @@ onMounted(async () => {
 
     <template v-if="selected">
       <button type="button" class="secondary small back" @click="selected = undefined">
-        ← All Interviews
+        ← All
       </button>
       <RecordView :record="selected" />
     </template>
 
     <section v-else class="history">
-      <h1>Your Interviews</h1>
+      <h1>History</h1>
       <p v-if="records && !records.length" class="muted">
-        No Interviews yet. Ask your agent: “Use CodeBroil to interview me on this code.”
+        Nothing yet. Tell your agent: “Use CodeBroil.”
       </p>
       <section v-for="[project, list] in byProject" :key="project" class="history-project">
         <h2>{{ project }}</h2>
@@ -67,9 +67,15 @@ onMounted(async () => {
           <li v-for="r in list" :key="r.ref">
             <button type="button" class="history-row" @click="open(r.ref)">
               <span class="history-when">{{ when(r.createdAt) }}</span>
-              <span>{{ r.audience ? AUDIENCES[r.audience].label : 'Not started' }}</span>
-              <span v-if="r.kind === 'recap'" class="muted">Recap</span>
-              <span v-else class="muted">{{ r.reached }}<template v-if="r.count"> / {{ r.count }}</template> Questions</span>
+              <span class="history-what">
+                <strong>{{ r.run.mode === 'learn' ? 'Learn' : 'Interview' }}</strong>
+                <span class="muted">{{ AUDIENCES[r.run.audience].label }} · {{ r.run.scope.label }}</span>
+              </span>
+              <span>{{
+                r.run.mode === 'learn'
+                  ? `${r.reached} steps`
+                  : `${formatPoints(r.points, false)} / ${r.run.count} pts`
+              }}</span>
               <span class="status" :data-status="r.status">{{ STATUS[r.status] }}</span>
             </button>
           </li>

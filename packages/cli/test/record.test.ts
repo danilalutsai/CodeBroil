@@ -1,24 +1,17 @@
 import { execFileSync } from 'node:child_process'
-import { readdirSync, readFileSync } from 'node:fs'
-import { dirname } from 'node:path'
-import { type InterviewRecord, stateFromEvents } from '@codebroil/shared'
+import { readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { normalizeRemote } from '../src/store.js'
-import { fixtureProject, startHarness } from './harness.js'
+import { fixtureProject, question, startHarness } from './harness.js'
 
 const SOURCE = Array.from({ length: 30 }, (_, i) => `const v${i + 1} = ${i + 1}`).join('\n')
-const TOPICS = ['Grading', 'Totals', 'Counting', 'Rounding'].map((name) => ({
-  name,
-  files: ['grading.ts'],
-}))
 
-describe('the Interview record', () => {
+describe('the record', () => {
   let project: ReturnType<typeof fixtureProject>
   let h: Awaited<ReturnType<typeof startHarness>>
-  const read = (): InterviewRecord => JSON.parse(readFileSync(h.recordPath() ?? '', 'utf8'))
-
   beforeEach(async () => {
-    project = fixtureProject({ 'grading.ts': `${SOURCE}\n`, 'secret-free.ts': 'x\n' })
+    project = fixtureProject({ 'grading.ts': `${SOURCE}\n` })
     const git = (...args: string[]) => execFileSync('git', args, { cwd: project.root })
     git('-c', 'user.email=t@t', '-c', 'user.name=t', 'add', '.')
     git('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'init')
@@ -29,84 +22,41 @@ describe('the Interview record', () => {
     await h.close()
     project.cleanup()
   })
-
-  async function oneQuestion() {
-    await h.begin(TOPICS, { audience: 'senior_dev', count: 3 })
-    await h.agent.call('ask_question', {
-      topic: 'Grading',
-      question: 'What is v15?',
-      citations: [{ file: 'grading.ts', startLine: 15, endLine: 15 }],
-    })
-    return (await h.page.state()).question?.id ?? ''
+  const oneQuestion = async () => {
+    await h.begin()
+    const citation = { file: 'grading.ts', startLine: 15, endLine: 15 }
+    await h.agent.call('add_questions', { questions: [question(1, { citation })] })
   }
 
-  it('lives in the home folder, never inside the Project', async () => {
+  it('lives in the home folder by Project, without credentials, written after every event', async () => {
     await oneQuestion()
-    const path = h.recordPath() ?? ''
-    expect(path.startsWith(h.home)).toBe(true)
-    expect(path.startsWith(project.root)).toBe(false)
-    // grouped by Project, with credentials gone from the folder name
-    expect(dirname(path).endsWith('github.com-me-app')).toBe(true)
-  })
-
-  it('stores the Project key, commit, dirty flag and Audience, written after every event', async () => {
-    const id = await oneQuestion()
-    let record = read()
+    // Reading through home proves where it is
+    expect(readdirSync(join(h.home, 'github.com-me-app'))).toHaveLength(1)
+    const record = h.record()
     expect(record).toMatchObject({
-      schemaVersion: 1,
-      kind: 'interview',
+      schemaVersion: 2,
       status: 'in_progress',
       project: 'github.com/me/app',
       dirty: false,
     })
     expect(record.commit).toMatch(/^[0-9a-f]{40}$/)
     expect(JSON.stringify(record)).not.toContain('tok3n')
-    expect(record.events.map((e) => e.type)).toEqual(['setup', 'started', 'question'])
-    expect(record.events[1]).toMatchObject({ audience: 'senior_dev', count: 3 })
-
-    await h.page.hint(id)
-    await h.agent.waitForAnswer()
-    await h.agent.call('show_hint', { text: 'Look at line 15.' })
-    await h.page.answer(id, 'It is 15.')
-    await h.agent.waitForAnswer()
-    await h.agent.call('show_feedback', { verdict: 'good', strongAnswer: 'v15 holds 15.' })
-    record = read()
-    expect(record.events.map((e) => e.type)).toEqual([
-      'setup',
-      'started',
-      'question',
-      'hint_requested',
-      'hint',
-      'answered',
-      'feedback',
-    ])
-    expect(readdirSync(dirname(h.recordPath() ?? '')).filter((f) => f.endsWith('.tmp'))).toEqual([])
+    expect(record.events.map((e) => e.type)).toEqual(['started', 'questions'])
+    await h.page.answer('right')
+    expect(h.record().events.at(-1)?.type).toBe('answered')
   })
 
   it('stores only the cited excerpts, never whole files', async () => {
     await oneQuestion()
-    const question = read().events.find((e) => e.type === 'question')
-    if (question?.type !== 'question') throw new Error('no question event')
-    expect(question.excerpts[0]?.lines).toHaveLength(7) // line 15 ± 3
-    expect(JSON.stringify(read())).not.toContain('const v1 = 1\n')
-    expect(JSON.stringify(read())).not.toContain('v30')
-  })
-
-  it('rebuilds exactly what the page shows from the record alone', async () => {
-    const id = await oneQuestion()
-    await h.page.skip(id)
-    await h.agent.waitForAnswer()
-    await h.agent.call('show_feedback', { strongAnswer: 'v15 holds 15.' })
-    // recordId and followUp come from the server, not from events
-    const { recordId, followUp: _f, ...shown } = await h.page.state()
-    expect(recordId).toBe(read().id)
-    expect(stateFromEvents(read().events)).toEqual(shown)
+    const saved = JSON.stringify(h.record())
+    expect(saved).toContain('const v15 = 15')
+    expect(saved).not.toContain('const v30')
   })
 
   it('marks the dirty flag when the working tree has changes', async () => {
     execFileSync('sh', ['-c', 'echo change >> grading.ts'], { cwd: project.root })
     await oneQuestion()
-    expect(read().dirty).toBe(true)
+    expect(h.record().dirty).toBe(true)
   })
 
   it('reopens the page on request, and refuses before there is one', async () => {
@@ -132,8 +82,8 @@ describe('Project key', () => {
     const project = fixtureProject({ 'a.ts': 'x\n' })
     const h = await startHarness(project.root)
     try {
-      await h.agent.call('start_interview', {})
-      const record: InterviewRecord = JSON.parse(readFileSync(h.recordPath() ?? '', 'utf8'))
+      await h.begin()
+      const record = h.record()
       expect(record.project).toBe(project.root)
       expect(record.commit).toBeNull()
     } finally {

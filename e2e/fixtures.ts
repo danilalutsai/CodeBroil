@@ -2,137 +2,69 @@ import { type ChildProcess, spawn } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { InterviewRecord, RecordEvent } from '@codebroil/shared'
+import type { RecordEvent, RunRecord } from '@codebroil/shared'
 
 const BIN = join(import.meta.dirname, '../packages/cli/dist/main.js')
 
 const at = (minute: number) => `2026-12-18T10:${String(minute).padStart(2, '0')}:00.000Z`
 
-/** A finished Senior dev Interview: one weak Answer with a Hint, one skip, Study next advice. */
-export function sampleRecord(): InterviewRecord {
-  const excerpt = {
-    file: 'src/grading.ts',
-    firstLine: 1,
-    lines: ['export function grade(score: number) {', "  return score > 50 ? 'pass' : 'fail'", '}'],
-    highlight: { startLine: 2, endLine: 2 },
-  }
-  const events: RecordEvent[] = [
-    {
-      at: at(0),
-      type: 'setup',
-      topics: [
-        { name: 'Grading', files: ['src/grading.ts'] },
-        { name: 'Reports', files: ['src/report.ts'] },
-        { name: 'Storage', files: ['src/store.ts'] },
-        { name: 'Login', files: ['src/login.ts'] },
-      ],
-    },
-    { at: at(1), type: 'started', audience: 'senior_dev', count: 5 },
-    {
-      at: at(2),
-      type: 'question',
-      id: 'q1',
-      number: 1,
-      topic: 'Grading',
-      text: 'What happens at exactly 50?',
-      excerpts: [excerpt],
-    },
-    { at: at(3), type: 'hint_requested', questionId: 'q1' },
-    { at: at(3), type: 'hint', questionId: 'q1', text: 'Look at the comparison operator.' },
-    { at: at(4), type: 'answered', questionId: 'q1', answer: 'It passes.' },
-    {
-      at: at(5),
-      type: 'feedback',
-      questionId: 'q1',
-      feedback: {
-        verdict: 'weak',
-        good: [],
-        missing: ['50 is not greater than 50, so it fails'],
-        excerpts: [excerpt],
-        strongAnswer: 'A score of exactly 50 fails, because the check is strictly greater than.',
-      },
-    },
-    {
-      at: at(6),
-      type: 'question',
-      id: 'q2',
-      number: 2,
-      topic: 'Reports',
-      text: 'How is a report built?',
-      excerpts: [],
-    },
-    { at: at(7), type: 'skipped', questionId: 'q2' },
-    {
-      at: at(8),
-      type: 'feedback',
-      questionId: 'q2',
-      feedback: {
-        good: [],
-        missing: [],
-        excerpts: [],
-        strongAnswer: 'It collects the grades and formats them.',
-      },
-    },
-    { at: at(9), type: 'ended', reason: 'ended_early' },
-    {
-      at: at(10),
-      type: 'advice',
-      items: [{ topic: 'Grading', text: 'Re-read the boundary check.', files: ['src/grading.ts'] }],
-    },
-  ]
-  return {
-    schemaVersion: 1,
-    id: 'sample-1',
-    kind: 'interview',
-    status: 'ended_early',
-    project: 'github.com/demo/app',
-    commit: 'abc123',
-    dirty: false,
-    createdAt: at(0),
-    events,
-  }
+const excerpt = {
+  file: 'src/grading.ts',
+  firstLine: 1,
+  lines: ['export function grade(score: number) {', "  return score > 50 ? 'pass' : 'fail'", '}'],
+  highlight: { startLine: 2, endLine: 2 },
 }
+const record = (id: string, minute: number, events: RecordEvent[]): RunRecord => ({
+  schemaVersion: 2,
+  id,
+  status: 'completed',
+  project: 'github.com/demo/app',
+  commit: 'abc123',
+  dirty: false,
+  createdAt: at(minute),
+  events,
+})
 
-/** A finished Recap for a Junior dev. */
-export function sampleRecap(): InterviewRecord {
-  const topics = ['Grading', 'Reports', 'Storage', 'Login'].map((name) => ({
-    name,
-    files: [`src/${name.toLowerCase()}.ts`],
+/** A finished quiz: one right with an accepted Note, one wrong, one skipped. */
+export function sampleInterview(): RunRecord {
+  const questions = [1, 2, 3].map((n) => ({
+    id: `q${n}`,
+    topic: 'Grading',
+    text: `Question number ${n}?`,
+    excerpt,
+    options: ['It passes', 'It fails', 'It throws', 'It returns null'],
+    correct: 1,
+    explanation: '50 is not greater than 50.',
   }))
-  const excerpt = (file: string) => ({
-    file,
-    firstLine: 1,
-    lines: ['export function run() {', '  return 1', '}'],
-    highlight: { startLine: 2, endLine: 2 },
-  })
-  const events: RecordEvent[] = [
-    { at: at(20), type: 'setup', kind: 'recap', topics },
-    { at: at(21), type: 'started', audience: 'junior_dev' },
-    {
-      at: at(22),
-      type: 'recap',
-      parts: topics.map((t) => ({
-        topic: t.name,
-        explanation: `How ${t.name} works, step by step.`,
-        excerpts: [excerpt(t.files[0] ?? '')],
-        keyTerms: [{ term: `${t.name} term`, meaning: `What ${t.name} means in plain words.` }],
-      })),
-    },
-  ]
-  return {
-    schemaVersion: 1,
-    id: 'sample-recap',
-    kind: 'recap',
-    status: 'completed',
-    project: 'github.com/demo/app',
-    commit: 'abc123',
-    dirty: false,
-    createdAt: at(20),
-    events,
-  }
+  const scope = { label: 'src', paths: ['src'] }
+  return record('sample-interview', 0, [
+    { at: at(0), type: 'started', mode: 'interview', audience: 'senior_dev', count: 3, scope },
+    { at: at(1), type: 'questions', questions },
+    { at: at(2), type: 'answered', questionId: 'q1', choice: 1, note: 'The check is strict' },
+    { at: at(3), type: 'note_graded', questionId: 'q1', accepted: true, comment: 'True and new.' },
+    { at: at(4), type: 'answered', questionId: 'q2', choice: 0 },
+    { at: at(5), type: 'answered', questionId: 'q3' },
+    { at: at(5), type: 'ended', reason: 'completed' },
+  ])
 }
 
-export function homeWith(records: InterviewRecord[]) {
+export function sampleLearn(): RunRecord {
+  const steps = [1, 2, 3, 4, 5].map((n) => ({
+    id: `s${n}`,
+    title: `Step title ${n}`,
+    explanation: `Explanation ${n}.`,
+    excerpt,
+    keyTerms: [{ term: `term ${n}`, meaning: 'in plain words' }],
+  }))
+  const scope = { label: 'Whole project', paths: [] }
+  return record('sample-learn', 20, [
+    { at: at(20), type: 'started', mode: 'learn', audience: 'junior_dev', count: 5, scope },
+    { at: at(21), type: 'steps', steps },
+    { at: at(21), type: 'ended', reason: 'completed' },
+  ])
+}
+
+export function homeWith(records: RunRecord[]) {
   const home = mkdtempSync(join(tmpdir(), 'codebroil-e2e-'))
   for (const r of records) {
     const dir = join(home, r.project.replace(/[^a-zA-Z0-9._-]+/g, '-'))

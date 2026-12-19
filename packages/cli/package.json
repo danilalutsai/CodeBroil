@@ -1,7 +1,7 @@
 {
   "name": "codebroil",
   "version": "1.0.0",
-  "description": "Practise explaining your own code: an AI interview run by your own coding agent.",
+  "description": "Know your own code: your coding agent quizzes you on your repo, or explains it.",
   "keywords": [
     "mcp",
     "mcp-server",

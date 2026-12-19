@@ -1,17 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { fixtureProject, startHarness } from './harness.js'
+import { FILES, fixtureProject, question, startHarness, times } from './harness.js'
 
-const TOPIC = 'Topic 1'
-
-const topics = (n: number) =>
-  Array.from({ length: n }, (_, i) => ({ name: `Topic ${i + 1}`, files: ['app.ts'] }))
-
-describe('starting an Interview', () => {
+describe('starting', () => {
   let project: ReturnType<typeof fixtureProject>
   let h: Awaited<ReturnType<typeof startHarness>>
-
   beforeEach(async () => {
-    project = fixtureProject({ 'app.ts': 'export const x = 1\n', 'util.ts': 'export {}\n' })
+    project = fixtureProject(FILES)
     h = await startHarness(project.root)
   })
   afterEach(async () => {
@@ -19,89 +13,77 @@ describe('starting an Interview', () => {
     project.cleanup()
   })
 
-  it('opens the start screen at once, before Topics are ready', async () => {
-    const first = await h.agent.call('start_interview', { audience: 'senior_dev' })
-    expect(first.isError).toBe(false)
-    expect(first.text).toContain('call start_interview again')
+  it('opens the main screen once, with what the user said in chat preselected', async () => {
+    await h.agent.call('start_session', { audience: 'senior_dev' })
+    await h.agent.call('start_session', { mode: 'learn' })
     expect(h.opened).toHaveLength(1)
-
-    const state = await h.page.state()
-    expect(state.status).toBe('setup')
-    expect(state.topics).toBeUndefined() // the page shows "Preparing Topics…"
-    expect(state.preselectedAudience).toBe('senior_dev')
-  })
-
-  it('does not let the user start before the Topics arrive', async () => {
-    await h.agent.call('start_interview', {})
-    expect((await h.page.start({ audience: 'junior_dev', count: 5 })).status).toBe(409)
-    expect(await h.agent.waitForAnswer()).toEqual({ type: 'still_waiting' })
-  })
-
-  it('sends the choices and that Audience’s rules to the agent when the user presses Start', async () => {
-    await h.agent.call('start_interview', {})
-    const declared = await h.agent.call('start_interview', { topics: topics(4) })
-    expect(declared.text).toContain('wait_for_answer')
-    expect((await h.page.state()).topics).toHaveLength(4)
-
-    expect((await h.page.start({ audience: 'non_developer', count: 25 })).status).toBe(200)
-    const event = await h.agent.waitForAnswer()
-    expect(event).toMatchObject({ type: 'started', audience: 'non_developer', count: 25 })
-    if (event.type !== 'started') throw new Error('not started')
-    expect(event.rules).toContain('Non-developer')
-    expect(event.rules).toContain('Never grade on length')
-    expect(event.rules).toContain('another language')
-    expect(event.rules).toContain('at most 120 words') // Strong answer limit for Non-developer
-
-    const state = await h.page.state()
-    expect(state.status).toBe('waiting_for_question')
-    expect(state.interview).toEqual({ audience: 'non_developer', count: 25 })
-  })
-
-  it('lets the agent re-declare Topics until Start, then refuses a second start', async () => {
-    await h.agent.call('start_interview', { topics: topics(4) })
-    await h.agent.call('start_interview', {
-      topics: [...topics(4), { name: 'Helpers', files: ['util.ts'] }],
+    expect(await h.page.state()).toMatchObject({
+      status: 'home',
+      preselect: { audience: 'senior_dev', mode: 'learn' },
     })
-    expect((await h.page.state()).topics?.map((t) => t.name)).toContain('Helpers')
-
-    await h.page.start({ audience: 'recruiter', count: 3 })
-    const again = await h.agent.call('start_interview', { topics: topics(4) })
-    expect(again.isError).toBe(true)
-    expect(again.text).toContain('end or finish the current one')
-    expect(h.opened).toHaveLength(1)
   })
 
-  it.each([
-    [topics(3), 'too few'],
-    [topics(9), 'too many'],
-  ])('rejects %#: %s Topics', async (list) => {
-    expect((await h.agent.call('start_interview', { topics: list })).isError).toBe(true)
-  })
-
-  it('rejects duplicate Topic names and Topic files that do not exist', async () => {
-    const dup = [...topics(3), { name: 'topic 1', files: ['app.ts'] }]
-    expect((await h.agent.call('start_interview', { topics: dup })).text).toContain('unique')
-
-    const missing = [...topics(3), { name: 'Ghost', files: ['ghost.ts'] }]
-    const res = await h.agent.call('start_interview', { topics: missing })
-    expect(res.isError).toBe(true)
-    expect(res.text).toContain('ghost.ts does not exist')
-  })
-
-  it('rejects an invalid choice from the page', async () => {
-    await h.agent.call('start_interview', { topics: topics(4) })
-    expect((await h.page.start({ audience: 'cto', count: 5 })).status).toBe(400)
-    expect((await h.page.start({ audience: 'junior_dev', count: 7 })).status).toBe(400)
-  })
-
-  it('refuses a Question before the user pressed Start', async () => {
-    await h.agent.call('start_interview', { topics: topics(4) })
-    const asked = await h.agent.call('ask_question', {
-      topic: TOPIC,
-      question: 'Q?',
-      citations: [{ file: 'app.ts', startLine: 1, endLine: 1 }],
+  it('tells the agent what the user picked, with rules for that level and mode', async () => {
+    const event = await h.begin({ scope: 'src', audience: 'non_developer', count: 20 })
+    expect(event).toMatchObject({
+      mode: 'interview',
+      audience: 'non_developer',
+      count: 20,
+      scope: { label: 'src', paths: ['src'] },
     })
-    expect(asked.isError).toBe(true)
-    expect(asked.text).toContain('not pressed Start')
+    expect(event.rules).toContain('No programming terms')
+    expect(event.rules).toContain('tricky')
+  })
+
+  it('accepts folders, files and package names as the part to cover', async () => {
+    const event = await h.begin({ scope: 'src/b.ts, @demo/api' })
+    expect(event.scope.paths).toEqual(['src/b.ts', 'packages/api'])
+  })
+
+  it('explains a part it cannot use, and lets the user try again', async () => {
+    await h.agent.call('start_session')
+    const start = (scope: string) =>
+      h.page.post('api/start', { mode: 'learn', audience: 'junior_dev', count: 5, scope })
+    expect((await start('nope')).body.error).toContain('No folder, file or package called "nope"')
+    expect((await start('../')).body.error).toContain('outside the Project')
+    expect((await start('.env')).body.error).toContain('secrets')
+    expect((await start('src')).status).toBe(200)
+  })
+
+  it('offers only 5, 10, 20 or 50', async () => {
+    await h.agent.call('start_session')
+    const start = (count: number) =>
+      h.page.post('api/start', { mode: 'learn', audience: 'junior_dev', count, scope: '' })
+    expect((await start(3)).status).toBe(400)
+    expect((await start(50)).status).toBe(200)
+  })
+
+  it('suggests packages and folders', async () => {
+    await h.agent.call('start_session')
+    expect(await h.page.get('api/scopes')).toMatchObject({
+      wholeAllowed: true,
+      suggestions: ['packages/api', 'packages', 'src'],
+    })
+  })
+
+  it('asks for a smaller part when the code is too big', async () => {
+    await h.close()
+    h = await startHarness(project.root, { maxTokens: 100 })
+    await h.agent.call('start_session')
+    const start = (scope: string) =>
+      h.page.post('api/start', { mode: 'learn', audience: 'junior_dev', count: 5, scope })
+    expect((await h.page.get('api/scopes')).wholeAllowed).toBe(false)
+    expect((await start('')).body.error).toContain('too big')
+    expect((await start('src')).body.error).toContain('too big')
+    expect((await start('src/b.ts')).status).toBe(200)
+  })
+
+  it('refuses content before Start, and of the other mode', async () => {
+    await h.agent.call('start_session')
+    const early = await h.agent.call('add_questions', { questions: times(1, question) })
+    expect(early.text).toContain('has not pressed Start')
+    await h.page.post('api/start', { mode: 'learn', audience: 'junior_dev', count: 5, scope: '' })
+    const other = await h.agent.call('add_questions', { questions: times(1, question) })
+    expect(other.text).toContain('use add_steps')
   })
 })

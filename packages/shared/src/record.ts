@@ -1,52 +1,56 @@
-import type {
-  Audience,
-  Excerpt,
-  FeedbackView,
-  Outcome,
-  PageState,
-  QuestionCount,
-  RecapPart,
-  SessionKind,
-  SessionLink,
-  StudyAdvice,
-  Topic,
-} from './index.js'
+import type { Audience, BasedOn, Excerpt, KeyTerm, Mode, Scope } from './index.js'
 
-/** Bump when the record format changes; readers keep accepting older versions. */
-export const SCHEMA_VERSION = 1
+/** Bump when the record format changes. Version 1 (typed Answers) is no longer read. */
+export const SCHEMA_VERSION = 2
 
-/** One thing that happened in an Interview, in order. The record is a list of these. */
+/** A Question as recorded: options already shuffled. */
+export interface QuizQuestion {
+  id: string
+  topic: string
+  text: string
+  excerpt: Excerpt
+  options: string[]
+  /** Index in options. Hidden from the page until the Question is answered. */
+  correct?: number
+  explanation?: string
+  /** Set once answered. No choice means Skipped. */
+  answer?: { choice?: number; note?: string }
+  noteGrade?: { accepted: boolean; comment: string }
+}
+
+/** One explanation in Learn. */
+export interface Step {
+  id: string
+  title: string
+  explanation: string
+  excerpt: Excerpt
+  keyTerms: KeyTerm[]
+}
+
+/** The run this one is built on. */
+export interface RunLink {
+  id: string
+  mode: Mode
+  createdAt: string
+}
+
+export interface Run {
+  mode: Mode
+  audience: Audience
+  count: number
+  scope: Scope
+  from?: RunLink
+  basedOn?: BasedOn[]
+}
+
+/** One thing that happened, in order. A record is a list of these. */
 export type RecordEvent = { at: string } & (
-  | {
-      type: 'setup'
-      /** Absent for an Interview. */
-      kind?: 'recap'
-      topics?: Topic[]
-      focus?: string
-      preselectedAudience?: Audience
-      from?: SessionLink
-      note?: string
-    }
-  | { type: 'started'; audience: Audience; count?: QuestionCount }
-  /** A Recap: the agent's explanation, one part per Topic. */
-  | { type: 'recap'; parts: RecapPart[] }
-  | {
-      type: 'question'
-      id: string
-      number: number
-      topic: string
-      text: string
-      excerpts: Excerpt[]
-    }
-  | { type: 'hint_requested'; questionId: string }
-  | { type: 'hint'; questionId: string; text: string }
-  | { type: 'answered'; questionId: string; answer: string }
-  | { type: 'skipped'; questionId: string }
-  | { type: 'feedback'; questionId: string; feedback: FeedbackView }
-  /** The Interview is over: every Question has its Outcome, or the user ended it early. */
+  | ({ type: 'started' } & Run)
+  | { type: 'questions'; questions: QuizQuestion[] }
+  | { type: 'steps'; steps: Step[] }
+  | { type: 'answered'; questionId: string; choice?: number; note?: string }
+  | { type: 'note_graded'; questionId: string; accepted: boolean; comment: string }
   | { type: 'ended'; reason: 'completed' | 'ended_early' }
-  /** The agent's advice for Study next, sent after the end. */
-  | { type: 'advice'; items: StudyAdvice[] }
 )
 
 /** Distributes Omit over the union, so each event type keeps its own fields. */
@@ -58,66 +62,22 @@ export type NewRecordEvent = RecordEvent extends infer E
 
 export type RecordStatus = 'in_progress' | 'completed' | 'ended_early' | 'abandoned'
 
-/** The complete, ordered history of one Interview. Report and replay are derived from it. */
-export interface InterviewRecord {
+/** The ordered history of one Interview or Learn. Everything shown later is derived from it. */
+export interface RunRecord {
   schemaVersion: number
   id: string
-  kind: SessionKind
-  /** The session this one follows. */
-  from?: SessionLink
   status: RecordStatus
-  /** git remote (credentials stripped, one form for SSH and HTTPS) or, without one, the folder. */
+  /** git remote (credentials stripped) or, without one, the folder. */
   project: string
-  /** HEAD when the Interview started; null outside git or before the first commit. */
   commit: string | null
-  /** Whether the working tree had uncommitted changes when the Interview started. */
   dirty: boolean
   createdAt: string
-  /** Process that writes the record; a record still in progress whose process is gone is Abandoned. */
+  /** Process that writes the record; in progress with that process gone means Abandoned. */
   pid?: number
   events: RecordEvent[]
 }
 
-/** Everything that happened to one Question, for reading a past Interview. */
-export interface QuestionHistory {
-  id: string
-  number: number
-  topic: string
-  text: string
-  excerpts: Excerpt[]
-  hint?: string
-  answer?: string
-  skipped?: boolean
-  feedback?: FeedbackView
-}
-
-export function questionsFromEvents(events: RecordEvent[]): QuestionHistory[] {
-  const list: QuestionHistory[] = []
-  const byId = new Map<string, QuestionHistory>()
-  for (const e of events) {
-    if (e.type === 'question') {
-      const q: QuestionHistory = {
-        id: e.id,
-        number: e.number,
-        topic: e.topic,
-        text: e.text,
-        excerpts: e.excerpts,
-      }
-      list.push(q)
-      byId.set(e.id, q)
-      continue
-    }
-    const q = 'questionId' in e ? byId.get(e.questionId) : undefined
-    if (!q) continue
-    if (e.type === 'hint') q.hint = e.text
-    else if (e.type === 'answered') q.answer = e.answer
-    else if (e.type === 'skipped') q.skipped = true
-    else if (e.type === 'feedback') q.feedback = e.feedback
-  }
-  return list
-}
-
-/** A past record as listed in the History viewer. */
+/** A past record as listed in the history. */
 export interface RecordSummary {
   /** Where to fetch it: "<project folder>/<file>". */
   ref: string
@@ -125,78 +85,69 @@ export interface RecordSummary {
   project: string
   createdAt: string
   status: RecordStatus
-  kind: SessionKind
-  audience?: Audience
-  count?: QuestionCount
-  /** Questions that got an Outcome. */
+  run: Run
+  /** Questions answered, or Steps written. */
   reached: number
+  points: number
 }
 
-/** Apply one event to the page state. Pure: the same events always give the same state. */
+/** What the page renders. */
+export interface PageState {
+  /** home: nothing started yet. */
+  status: 'home' | 'active' | 'ended'
+  /** What the agent preselected from the chat. */
+  preselect?: { mode?: Mode; audience?: Audience; scope?: string }
+  run?: Run
+  questions: QuizQuestion[]
+  steps: Step[]
+  ended?: 'completed' | 'ended_early'
+  recordId?: string
+  /** Whether a next run can be started: "live" while the agent waits, then as a prompt to "copy". */
+  next?: 'live' | 'copy'
+}
+
+export const HOME: PageState = { status: 'home', questions: [], steps: [] }
+
+const patch = (state: PageState, id: string, change: Partial<QuizQuestion>): PageState => ({
+  ...state,
+  questions: state.questions.map((q) => (q.id === id ? { ...q, ...change } : q)),
+})
+
+/** Apply one event. Pure: the same events always give the same state. */
 export function applyEvent(state: PageState, e: RecordEvent): PageState {
   switch (e.type) {
-    case 'setup':
-      return {
-        ...state,
-        status: 'setup',
-        ...(e.kind && { kind: e.kind }),
-        ...(e.from && { from: e.from }),
-        ...(e.note && { note: e.note }),
-        ...(e.topics && { topics: e.topics }),
-        ...(e.focus && { focus: e.focus }),
-        ...(e.preselectedAudience && { preselectedAudience: e.preselectedAudience }),
-      }
-    case 'started':
-      return {
-        ...state,
-        status: state.kind === 'recap' ? 'waiting_for_recap' : 'waiting_for_question',
-        interview: { audience: e.audience, ...(e.count && { count: e.count }) },
-      }
-    case 'recap':
-      return { ...state, status: 'recap', recap: e.parts }
-    case 'question': {
-      const { answer: _a, feedback: _f, skipped: _s, ...rest } = state
-      const { id, number, topic, text, excerpts } = e
-      return {
-        ...rest,
-        status: 'waiting_for_answer',
-        question: { id, number, topic, text, excerpts },
-      }
+    case 'started': {
+      const { type: _t, at: _a, ...run } = e
+      return { ...HOME, status: 'active', run }
     }
-    case 'hint_requested':
-      return state.question
-        ? { ...state, question: { ...state.question, hintRequested: true } }
-        : state
-    case 'hint':
-      return state.question ? { ...state, question: { ...state.question, hint: e.text } } : state
+    case 'questions':
+      return { ...state, questions: [...state.questions, ...e.questions] }
+    case 'steps':
+      return { ...state, steps: [...state.steps, ...e.steps] }
     case 'answered':
-      return { ...state, status: 'waiting_for_feedback', answer: e.answer }
-    case 'skipped':
-      return { ...state, status: 'waiting_for_feedback', skipped: true }
-    case 'feedback': {
-      const q = state.question
-      const outcome: Outcome | undefined = q && {
-        questionId: q.id,
-        number: q.number,
-        topic: q.topic,
-        question: q.text,
-        ...(state.skipped ? { skipped: true } : { verdict: e.feedback.verdict }),
-        hintUsed: q.hintRequested === true,
-      }
-      return {
-        ...state,
-        status: 'feedback',
-        feedback: e.feedback,
-        outcomes: [...(state.outcomes ?? []), ...(outcome ? [outcome] : [])],
-      }
-    }
+      return patch(state, e.questionId, {
+        answer: {
+          ...(e.choice !== undefined && { choice: e.choice }),
+          ...(e.note && { note: e.note }),
+        },
+      })
+    case 'note_graded':
+      return patch(state, e.questionId, { noteGrade: { accepted: e.accepted, comment: e.comment } })
     case 'ended':
       return { ...state, status: 'ended', ended: e.reason }
-    case 'advice':
-      return { ...state, advice: e.items }
   }
 }
 
-export function stateFromEvents(events: RecordEvent[]): PageState {
-  return events.reduce(applyEvent, { status: 'idle' } as PageState)
+export const stateFromEvents = (events: RecordEvent[]): PageState => events.reduce(applyEvent, HOME)
+
+/** The state the page may see: no answer key for open Questions. */
+export function hideAnswers(state: PageState): PageState {
+  return {
+    ...state,
+    questions: state.questions.map((q) => {
+      if (q.answer) return q
+      const { correct: _c, explanation: _e, ...open } = q
+      return open
+    }),
+  }
 }
