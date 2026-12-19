@@ -83,6 +83,7 @@ describe('starting', () => {
     const early = await h.agent.call('add_questions', { questions: times(1, question) })
     expect(early.text).toContain('has not pressed Start')
     await h.page.post('api/start', { mode: 'learn', audience: 'junior_dev', count: 5, scope: '' })
+    await h.agent.wait()
     const other = await h.agent.call('add_questions', { questions: times(1, question) })
     expect(other.text).toContain('use add_steps')
   })

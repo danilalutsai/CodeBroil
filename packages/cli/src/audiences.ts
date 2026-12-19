@@ -5,20 +5,12 @@ export const LIMITS = {
   question: 30,
   option: 18,
   quizExplanation: 35,
+  stepExplanation: 90,
   /** Lines of code shown beside one Question or Step. */
   citedLines: 20,
   keyTermMeaning: 15,
   noteComment: 20,
 } as const
-
-/** Most words in one Learn explanation. */
-export const STEP_WORDS: Record<Audience, number> = {
-  non_developer: 40,
-  junior_dev: 50,
-  mid_level_dev: 55,
-  senior_dev: 60,
-  recruiter: 40,
-}
 
 const VOICE: Record<Audience, { words: string; about: string }> = {
   non_developer: {
@@ -67,8 +59,8 @@ export function rulesFor(audience: Audience, mode: Mode, count: number): string 
         ]
       : [
           `Write ${count} steps with add_steps, in the order that is easiest to learn. Send the first 3 to 5 quickly, then batches of up to 10.`,
-          `Limits: explanation ${STEP_WORDS[audience]} words (2-3 short sentences), at most 2 key terms per step, each meaning ${LIMITS.keyTermMeaning} words. Skip key terms this Audience knows.`,
-          'Each step teaches one thing about the cited lines. Say the most important thing first.',
+          `Each explanation: 60 to 85 words, 4-6 short sentences, whatever the Audience; never over ${LIMITS.stepExplanation}. At most 2 key terms per step, each meaning ${LIMITS.keyTermMeaning} words. Skip key terms this Audience knows.`,
+          'Each step teaches one thing about the cited lines. Say the most important thing first, then how it works, then why it is done this way or what would go wrong without it. Put a blank line between the two parts.',
         ]
   return [...shared, ...own].join('\n')
 }

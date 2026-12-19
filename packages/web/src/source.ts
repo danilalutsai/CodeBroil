@@ -6,7 +6,7 @@ import {
   type StartChoice,
 } from '@codebroil/shared'
 import { onMounted, onUnmounted, type Ref, ref } from 'vue'
-import { fetchState, postAnswer, postEnd, postHome, postNext, postStart } from './api'
+import { fetchState, postAnswer, postEnd, postExit, postNext, postStart } from './api'
 
 /** Where the screens get their state and send user actions: the live server or the website's demo. */
 export interface Source {
@@ -17,14 +17,18 @@ export interface Source {
   notes: boolean
   answer(input: AnswerInput): Promise<void>
   end(): Promise<void>
+  /** Back to the main page, at any time. */
+  exit(): Promise<void>
   /** Start the run built on this one. */
   next(mode: Mode): Promise<void>
 }
 
 export interface LiveSource extends Source {
   start(choice: StartChoice): Promise<void>
-  home(): Promise<void>
 }
+
+/** For an agent that stopped listening while the user was on the page. */
+export const WAKE_PROMPT = 'Continue CodeBroil: call wait_for_user.'
 
 export const nextPrompt = (mode: Mode, recordId: string) =>
   `Use CodeBroil: call start_session with mode "${mode}" and from "${recordId}".`
@@ -77,7 +81,7 @@ export function useLiveSource(): LiveSource {
     start: (choice) => run(() => postStart(choice)),
     answer: (input) => run(() => postAnswer(input)),
     end: () => run(postEnd),
-    home: () => run(postHome),
+    exit: () => run(postExit),
     next: (mode) => run(() => postNext(mode)),
   }
 }

@@ -32,7 +32,7 @@ export const fetchScopes = () => get<ScopeOptions>('./api/scopes')
 export const postStart = (choice: StartChoice) => post('./api/start', choice)
 export const postAnswer = (answer: AnswerInput) => post('./api/answer', answer)
 export const postEnd = () => post('./api/end', {})
-export const postHome = () => post('./api/home', {})
+export const postExit = () => post('./api/home', {})
 export const postNext = (mode: Mode) => post('./api/next', { mode })
 
 export const fetchHistory = () => get<RecordSummary[]>('./api/history')

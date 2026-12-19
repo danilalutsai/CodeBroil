@@ -11,6 +11,8 @@ const BIN = join(import.meta.dirname, '../packages/cli/dist/main.js')
 const FILES: Record<string, string> = {
   'src/grade.ts':
     'export function grade(score: number) {\n  return score > 50 ? "pass" : "fail"\n}\n',
+  'src/Page.vue':
+    '<script setup lang="ts">\n\n\n\n\nconst total = 1\n</script>\n\n<template>\n  <p>{{ total }}</p>\n</template>\n',
   'src/store.ts': 'export const store = new Map<string, number>()\n',
 }
 const citation = { file: 'src/grade.ts', startLine: 2, endLine: 2 }
@@ -119,8 +121,34 @@ test('Learn, then a quiz on it, with the real server, page and a scripted agent'
     await page.getByRole('button', { name: 'See result' }).click()
     await expect(page.getByText('✕ 1 wrong (−0.5)')).toBeVisible()
     expect(await agent.waitFor('completed')).toMatchObject({ points: 0.75, outOf: 5 })
-    await page.getByRole('button', { name: 'Start something else' }).click()
+    await page.getByRole('button', { name: 'Back to main page' }).click()
     await expect(page.getByRole('heading', { name: 'Know your code.' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Website' })).toBeVisible()
+
+    // Leaving half-way: asks once when answers were given
+    await page.getByRole('button', { name: /^Interview/ }).click()
+    await page.getByText('Mid-level dev', { exact: true }).click()
+    await page.getByText('5', { exact: true }).click()
+    await page.getByRole('button', { name: 'Start' }).click()
+    await agent.waitFor('started')
+    const vue = { file: 'src/Page.vue', startLine: 6, endLine: 6 }
+    await agent.call('add_questions', {
+      questions: [1, 2].map((n) => ({ ...question(n), citation: vue })),
+    })
+    // A slice from the middle of a .vue file is coloured as TypeScript
+    const colour = (text: string) =>
+      page
+        .locator('.tok', { hasText: text })
+        .first()
+        .evaluate((el) => getComputedStyle(el).color)
+    await expect.poll(() => colour('const')).not.toBe(await colour('total'))
+    await page.getByRole('button', { name: 'Skip' }).click()
+    await page.getByRole('button', { name: 'Exit' }).click()
+    await page.getByRole('button', { name: 'Stay' }).click()
+    await page.getByRole('button', { name: 'Exit' }).click()
+    await page.getByRole('button', { name: 'Leave' }).click()
+    await expect(page.getByRole('heading', { name: 'Know your code.' })).toBeVisible()
+    await agent.waitFor('ended_early')
   } finally {
     await agent.close()
     rmSync(root, { recursive: true, force: true })

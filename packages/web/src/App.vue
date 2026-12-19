@@ -18,13 +18,6 @@ const { state, error, busy } = source
       :busy="busy"
       @start="source.start"
     />
-    <template v-else>
-      <RunView :key="state.recordId" :source="source" />
-      <p v-if="state.next === 'live'" class="center">
-        <button type="button" class="quiet" :disabled="busy" @click="source.home">
-          Start something else
-        </button>
-      </p>
-    </template>
+    <RunView v-else :key="state.recordId" :source="source" />
   </main>
 </template>

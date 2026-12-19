@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Mode } from '@codebroil/shared'
 import { computed, nextTick, ref, watch } from 'vue'
+import CopyButton from '../CopyButton.vue'
 import ModeButtons from '../ModeButtons.vue'
 import ThemeSwitcher from '../ThemeSwitcher.vue'
 import DemoPlayer from './DemoPlayer.vue'
@@ -9,7 +10,8 @@ const mode = ref<Mode>()
 const demo = ref<HTMLElement>()
 watch(mode, async () => {
   await nextTick()
-  demo.value?.scrollIntoView({ behavior: 'smooth' })
+  if (demo.value) demo.value.scrollIntoView({ behavior: 'smooth' })
+  else window.scrollTo({ top: 0, behavior: 'smooth' })
 })
 
 const json = (key: string) =>
@@ -39,7 +41,7 @@ const install = computed(() => INSTALL.find((i) => i.agent === agent.value))
     </header>
 
     <section v-if="mode" ref="demo" class="demo" aria-label="Demo">
-      <DemoPlayer :key="mode" :mode="mode" @next="mode = $event" />
+      <DemoPlayer :key="mode" :mode="mode" @next="mode = $event" @exit="mode = undefined" />
     </section>
 
     <section class="install">
@@ -58,7 +60,10 @@ const install = computed(() => INSTALL.find((i) => i.agent === agent.value))
         </button>
       </div>
       <figure v-if="install" class="snippet">
-        <figcaption>{{ install.file }}</figcaption>
+        <figcaption>
+          {{ install.file }}
+          <CopyButton :text="install.code" />
+        </figcaption>
         <pre>{{ install.code }}</pre>
       </figure>
       <p>Then say: <strong>“Use CodeBroil.”</strong></p>

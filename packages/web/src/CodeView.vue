@@ -8,10 +8,10 @@ const props = defineProps<{ excerpt: Excerpt }>()
 // Plain text first, colours as soon as the highlighter is ready.
 const tokens = ref<Token[][]>()
 watchEffect(async () => {
-  const { file, lines } = props.excerpt
+  const { file, lines, lead } = props.excerpt
   tokens.value = undefined
   try {
-    tokens.value = await highlightLines(file, lines)
+    tokens.value = await highlightLines(file, lines, lead)
   } catch {
     tokens.value = undefined // unknown grammar or load error: stay plain
   }

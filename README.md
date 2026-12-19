@@ -7,7 +7,7 @@ Know your own code. Your coding agent quizzes you on your repo, or explains it t
 [Try the demo](https://danilalutsai.github.io/CodeBroil/)
 
 - **Interview**: a tricky A/B/C/D quiz about real lines of your code. Right +1, wrong −0.5, a good Note +0.25.
-- **Learn**: short explanations beside the code, then a quiz on what you just read.
+- **Learn**: explanations beside the code, then a quiz on what you just read.
 
 Works with Claude Code, Codex, Cursor and VS Code Copilot. No account, no API key: your own agent is the AI.
 
