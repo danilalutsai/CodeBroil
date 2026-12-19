@@ -1,12 +1,12 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import type { AgentEvent, PageState, StartChoice, Topic } from '@codebroil/shared'
+import type { AgentEvent, PageState, RunRecord } from '@codebroil/shared'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
-import { createCodebroil } from '../src/codebroil.js'
+import { type CodebroilOptions, createCodebroil } from '../src/codebroil.js'
 
 /** A throwaway git repo standing in for the user's Project. */
 export function fixtureProject(files: Record<string, string>) {
@@ -19,16 +19,41 @@ export function fixtureProject(files: Record<string, string>) {
   return { root, cleanup: () => rmSync(root, { recursive: true, force: true }) }
 }
 
+export const FILES = {
+  '.gitignore': 'ignored.ts\n',
+  '.env': 'KEY=1\n',
+  'ignored.ts': 'x\n',
+  'src/a.ts': Array.from({ length: 40 }, (_, i) => `const a${i + 1} = ${i + 1}`).join('\n'),
+  'src/b.ts': 'export const b = 1\n',
+  'packages/api/package.json': '{ "name": "@demo/api" }',
+  'packages/api/index.ts': 'export const api = 1\n',
+}
+
+/** A valid quiz question; `n` keeps questions distinct. */
+export const question = (n: number | string, extra: Record<string, unknown> = {}) => ({
+  topic: 'Values',
+  question: `What is value ${n}?`,
+  correct: `right ${n}`,
+  wrong: [`wrong x${n}`, `wrong y${n}`, `wrong z${n}`],
+  explanation: 'Because line 1 says so.',
+  citation: { file: 'src/a.ts', startLine: 1, endLine: 2 },
+  ...extra,
+})
+export const step = (n: number | string, extra: Record<string, unknown> = {}) => ({
+  title: `Step ${n}`,
+  explanation: `Explains ${n}.`,
+  citation: { file: 'src/a.ts', startLine: 1, endLine: 2 },
+  keyTerms: [{ term: 'const', meaning: 'a name that keeps its value' }],
+  ...extra,
+})
+export const times = <T>(n: number, make: (i: number) => T) =>
+  Array.from({ length: n }, (_, i) => make(i + 1))
+
 /**
  * Starts CodeBroil with a scripted agent (an MCP client calling its tools)
  * and a fake page (plain HTTP calls to the page API).
  */
-export async function startHarness(
-  root: string,
-  waitMs = 300,
-  maxTokens?: number,
-  followUpMs?: number,
-) {
+export async function startHarness(root: string, options: Partial<CodebroilOptions> = {}) {
   const opened: string[] = []
   const home = mkdtempSync(join(tmpdir(), 'codebroil-home-'))
   const codebroil = createCodebroil({
@@ -37,20 +62,13 @@ export async function startHarness(
     openBrowser: (url) => {
       opened.push(url)
     },
-    waitMs,
-    ...(maxTokens !== undefined && { maxTokens }),
-    ...(followUpMs !== undefined && { followUpMs }),
+    waitMs: 200,
+    ...options,
   })
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
   await codebroil.server.connect(serverSide)
   const client = new Client({ name: 'scripted-agent', version: '0' })
   await client.connect(clientSide)
-
-  const pageUrl = () => {
-    const url = codebroil.pageUrl()
-    if (!url) throw new Error('The page has not been started')
-    return url
-  }
 
   const agent = {
     async call(name: string, args: Record<string, unknown> = {}) {
@@ -58,82 +76,59 @@ export async function startHarness(
       const first = result.content[0]
       return { isError: result.isError === true, text: first?.type === 'text' ? first.text : '' }
     },
-    async waitForAnswer(): Promise<AgentEvent> {
-      const { text } = await agent.call('wait_for_answer')
+    async wait(): Promise<AgentEvent> {
+      const { text } = await agent.call('wait_for_user')
       return JSON.parse(text.split('\n')[0] ?? '')
     },
   }
 
+  const url = (path: string) => new URL(path, codebroil.pageUrl() ?? 'http://page-not-started/')
+  async function post(path: string, body: unknown = {}) {
+    const res = await fetch(url(path), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+    const data = (await res.json()) as PageState & { error?: string }
+    return { status: res.status, body: data }
+  }
   const page = {
-    async state(): Promise<PageState> {
-      return (await fetch(new URL('api/state', pageUrl()))).json()
-    },
-    async next(request: unknown) {
-      const res = await fetch(new URL('api/next', pageUrl()), {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(request),
-      })
-      return { status: res.status, body: await res.json() }
-    },
-    async start(choice: unknown) {
-      const res = await fetch(new URL('api/start', pageUrl()), {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(choice),
-      })
-      return { status: res.status, body: await res.json() }
-    },
-    async end() {
-      const res = await fetch(new URL('api/end', pageUrl()), { method: 'POST' })
-      return { status: res.status, body: await res.json() }
-    },
-    async skip(questionId: string) {
-      const res = await fetch(new URL('api/skip', pageUrl()), {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ questionId }),
-      })
-      return { status: res.status, body: await res.json() }
-    },
-    async hint(questionId: string) {
-      const res = await fetch(new URL('api/hint', pageUrl()), {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ questionId }),
-      })
-      return { status: res.status, body: await res.json() }
-    },
-    async answer(questionId: string, answer: string) {
-      const res = await fetch(new URL('api/answer', pageUrl()), {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ questionId, answer }),
-      })
-      return { status: res.status, body: await res.json() }
+    get: async (path: string) => (await fetch(url(path))).json(),
+    state: async (): Promise<PageState> => (await fetch(url('api/state'))).json(),
+    post,
+    /** Answer the open Question: right, wrong, or skip. */
+    async answer(how: 'right' | 'wrong' | 'skip', note?: string) {
+      const open = (await page.state()).questions.find((q) => !q.answer)
+      if (!open) throw new Error('no open question')
+      const right = open.options.findIndex((o) => o.startsWith('right'))
+      const choice = how === 'skip' ? undefined : how === 'right' ? right : (right + 1) % 4
+      return post('api/answer', { questionId: open.id, choice, note })
     },
   }
 
-  /** Takes the Interview to its first Question: Topics declared, Start pressed, started received. */
-  async function begin(
-    topics: Topic[],
-    choice: StartChoice = { audience: 'junior_dev', count: 5 },
-  ) {
-    const started = await agent.call('start_interview', { topics })
-    if (started.isError) throw new Error(started.text)
-    await page.start(choice)
-    const event = await agent.waitForAnswer()
+  /** Open the page and press Start; returns the started event. */
+  async function begin(choice: Record<string, unknown> = {}) {
+    await agent.call('start_session')
+    const res = await page.post('api/start', {
+      mode: 'interview',
+      audience: 'junior_dev',
+      count: 5,
+      scope: '',
+      ...choice,
+    })
+    if (res.status !== 200) throw new Error(res.body.error)
+    const event = await agent.wait()
     if (event.type !== 'started') throw new Error(`expected started, got ${event.type}`)
     return event
   }
 
   return {
     home,
-    recordPath: () => codebroil.recordPath(),
-    begin,
+    opened,
     agent,
     page,
-    opened,
+    begin,
+    record: () => JSON.parse(readFileSync(codebroil.recordPath() ?? '', 'utf8')) as RunRecord,
     close: async () => {
       await client.close()
       await codebroil.close()

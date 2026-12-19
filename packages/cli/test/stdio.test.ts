@@ -15,17 +15,14 @@ describe('the built codebroil binary', () => {
     await client.connect(transport)
     const { tools } = await client.listTools()
     expect(tools.map((t) => t.name).sort()).toEqual([
-      'ask_question',
-      'finish_interview',
+      'add_questions',
+      'add_steps',
+      'grade_note',
       'open_page',
-      'show_feedback',
-      'show_hint',
-      'show_recap',
-      'start_interview',
-      'start_recap',
-      'wait_for_answer',
+      'start_session',
+      'wait_for_user',
     ])
-    expect(client.getInstructions()).toContain('wait_for_answer')
+    expect(client.getInstructions()).toContain('wait_for_user')
     const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
     expect(client.getServerVersion()).toMatchObject({ name: 'codebroil', version: pkg.version })
     expect(VERSION).toBe(pkg.version)

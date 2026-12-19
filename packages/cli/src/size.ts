@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { closeSync, openSync, readdirSync, readSync, statSync } from 'node:fs'
 import { basename, extname, join, relative } from 'node:path'
 
-/** Default for the size above which an Interview needs a Focus, in estimated tokens. */
+/** Default for the size above which the user must pick a part, in estimated tokens. */
 export const DEFAULT_MAX_TOKENS = 150_000
 
 const LOCK_FILES = new Set([
@@ -65,7 +65,7 @@ function counts(file: string): boolean {
   return !LOCK_FILES.has(basename(file)) && !SKIP_EXT.has(extname(file).toLowerCase())
 }
 
-function trackedFiles(root: string): string[] | undefined {
+export function trackedFiles(root: string): string[] | undefined {
   try {
     const out = execFileSync(
       'git',
@@ -83,7 +83,7 @@ function trackedFiles(root: string): string[] | undefined {
   }
 }
 
-function walk(root: string, dir = root, out: string[] = []): string[] {
+export function walk(root: string, dir = root, out: string[] = []): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.isDirectory()) {
       if (!SKIP_DIRS.has(entry.name)) walk(root, join(dir, entry.name), out)
@@ -94,15 +94,17 @@ function walk(root: string, dir = root, out: string[] = []): string[] {
   return out
 }
 
+/** Whether a file is one of `paths` or inside one. No paths means the whole Project. */
+export function inScope(file: string, paths: string[]): boolean {
+  return !paths.length || paths.some((p) => file === p || file.startsWith(`${p}/`))
+}
+
 /**
- * Estimated tokens of the code under `root` (or under `within`, a sub-folder):
+ * Estimated tokens of the code under `root` (or only in `paths`, folders and files):
  * files git tracks or would track (not ignored), minus lock files, images and binaries, characters ÷ 4.
  */
-export function estimateTokens(root: string, within?: string): number {
-  const prefix = within ? `${within.replace(/\/+$/, '')}/` : ''
-  const files = (trackedFiles(root) ?? walk(root)).filter(
-    (f) => counts(f) && (!prefix || f.startsWith(prefix)),
-  )
+export function estimateTokens(root: string, paths: string[] = []): number {
+  const files = (trackedFiles(root) ?? walk(root)).filter((f) => counts(f) && inScope(f, paths))
   let chars = 0
   for (const file of files) {
     const path = join(root, file)

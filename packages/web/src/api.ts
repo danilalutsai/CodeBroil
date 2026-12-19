@@ -1,59 +1,40 @@
 import type {
-  InterviewRecord,
-  NextRequest,
+  AnswerInput,
+  Mode,
   PageState,
   RecordSummary,
+  RunRecord,
+  ScopeOptions,
   StartChoice,
 } from '@codebroil/shared'
 
-/** The page's only link to the local server. Later a record file can stand in for it. */
-export async function fetchState(): Promise<PageState> {
-  const res = await fetch('./api/state')
-  if (!res.ok) throw new Error(`state: HTTP ${res.status}`)
+async function get<T>(path: string): Promise<T> {
+  const res = await fetch(path)
+  if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`)
   return res.json()
 }
 
-async function post(path: string, body: unknown): Promise<void> {
+/** Every action answers with the new state. */
+async function post(path: string, body: unknown): Promise<PageState> {
   const res = await fetch(path, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
   })
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}))
-    throw new Error(data.error ?? `${path}: HTTP ${res.status}`)
-  }
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.error ?? `${path}: HTTP ${res.status}`)
+  return data
 }
 
-export const submitAnswer = (questionId: string, answer: string) =>
-  post('./api/answer', { questionId, answer })
+export const fetchAppMode = () => get<{ mode: 'live' | 'history' }>('./api/mode')
+export const fetchState = () => get<PageState>('./api/state')
+export const fetchScopes = () => get<ScopeOptions>('./api/scopes')
+export const postStart = (choice: StartChoice) => post('./api/start', choice)
+export const postAnswer = (answer: AnswerInput) => post('./api/answer', answer)
+export const postEnd = () => post('./api/end', {})
+export const postHome = () => post('./api/home', {})
+export const postNext = (mode: Mode) => post('./api/next', { mode })
 
-export const submitStart = (choice: StartChoice) => post('./api/start', choice)
-
-export const requestSkip = (questionId: string) => post('./api/skip', { questionId })
-
-export const requestHint = (questionId: string) => post('./api/hint', { questionId })
-
-export const requestEnd = () => post('./api/end', {})
-
-export const requestNext = (request: NextRequest) => post('./api/next', request)
-
-export type Mode = 'interview' | 'history'
-
-export async function fetchMode(): Promise<Mode> {
-  const res = await fetch('./api/mode')
-  if (!res.ok) throw new Error(`mode: HTTP ${res.status}`)
-  return (await res.json()).mode
-}
-
-export async function fetchHistory(): Promise<RecordSummary[]> {
-  const res = await fetch('./api/history')
-  if (!res.ok) throw new Error(`history: HTTP ${res.status}`)
-  return res.json()
-}
-
-export async function fetchRecord(ref: string): Promise<InterviewRecord> {
-  const res = await fetch(`./api/records/${ref.split('/').map(encodeURIComponent).join('/')}`)
-  if (!res.ok) throw new Error(`record: HTTP ${res.status}`)
-  return res.json()
-}
+export const fetchHistory = () => get<RecordSummary[]>('./api/history')
+export const fetchRecord = (ref: string) =>
+  get<RunRecord>(`./api/records/${ref.split('/').map(encodeURIComponent).join('/')}`)

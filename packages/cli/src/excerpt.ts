@@ -56,13 +56,6 @@ export async function allowedFile(root: string, file: string): Promise<string> {
   return rel
 }
 
-/** Throws unless every Topic file may be shown. Returns the normalised paths. */
-export async function checkTopicFiles(root: string, files: string[]): Promise<string[]> {
-  const out: string[] = []
-  for (const file of files) out.push(await allowedFile(root, file))
-  return out
-}
-
 /**
  * Read the cited lines (plus a little context) from a file inside the Project.
  * Throws CitationError with an agent-readable message when the citation is wrong.
@@ -87,16 +80,4 @@ export async function readExcerpt(root: string, citation: Citation): Promise<Exc
     lines: all.slice(first - 1, last),
     highlight: { startLine: citation.startLine, endLine: citation.endLine },
   }
-}
-
-/** The Focus as a normalised folder path inside the Project; CitationError if it is not one. */
-export async function focusFolder(root: string, focus: string): Promise<string> {
-  const rel = projectPath(root, focus.replace(/\/+$/, ''))
-  const info = await stat(resolve(root, rel)).catch(() => undefined)
-  if (!rel || !info?.isDirectory()) {
-    throw new CitationError(
-      `Focus ${focus} is not a folder of the Project; pass a folder path relative to its root`,
-    )
-  }
-  return rel
 }

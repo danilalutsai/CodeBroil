@@ -2,7 +2,13 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { type InterviewRecord, type RecordSummary, stateFromEvents } from '@codebroil/shared'
+import {
+  type RecordSummary,
+  type RunRecord,
+  SCHEMA_VERSION,
+  scoreOf,
+  stateFromEvents,
+} from '@codebroil/shared'
 
 /** Where records live: never inside the Project (ADR 0003). */
 export function codebroilHome(): string {
@@ -67,18 +73,18 @@ export function gitSnapshot(root: string): { commit: string | null; dirty: boole
   return { commit, dirty: Boolean(status) }
 }
 
-/** Writes one Interview record, replacing the file atomically so a crash never leaves half a record. */
+/** Writes one record, replacing the file atomically so a crash never leaves half a record. */
 export class RecordFile {
   readonly path: string
 
-  constructor(home: string, record: InterviewRecord) {
+  constructor(home: string, record: RunRecord) {
     const dir = join(home, projectDir(record.project))
     mkdirSync(dir, { recursive: true })
     const stamp = record.createdAt.replace(/[:.]/g, '-')
     this.path = join(dir, `${stamp}-${record.id.slice(0, 8)}.json`)
   }
 
-  write(record: InterviewRecord): void {
+  write(record: RunRecord): void {
     const tmp = `${this.path}.tmp`
     writeFileSync(tmp, `${JSON.stringify(record, null, 2)}\n`)
     renameSync(tmp, this.path)
@@ -98,10 +104,10 @@ function alive(pid: number | undefined): boolean {
 interface Found {
   ref: string
   path: string
-  record: InterviewRecord
+  record: RunRecord
 }
 
-/** Every readable record under home. Unreadable files are skipped, never fatal. */
+/** Every readable record under home. Unreadable and older-format files are skipped, never fatal. */
 export function findRecords(home: string): Found[] {
   const out: Found[] = []
   let dirs: string[] = []
@@ -116,11 +122,8 @@ export function findRecords(home: string): Found[] {
     for (const file of readdirSync(join(home, dir)).filter((f) => f.endsWith('.json'))) {
       const path = join(home, dir, file)
       try {
-        const record = JSON.parse(readFileSync(path, 'utf8')) as InterviewRecord
-        if (
-          (record.kind === 'interview' || record.kind === 'recap') &&
-          Array.isArray(record.events)
-        ) {
+        const record = JSON.parse(readFileSync(path, 'utf8')) as RunRecord
+        if (record.schemaVersion === SCHEMA_VERSION && Array.isArray(record.events)) {
           out.push({ ref: `${dir}/${file}`, path, record })
         }
       } catch {
@@ -147,25 +150,28 @@ export function markAbandoned(home: string): number {
 
 export function listRecords(home: string): RecordSummary[] {
   return findRecords(home)
-    .map(({ ref, record }) => {
+    .flatMap(({ ref, record }) => {
       const state = stateFromEvents(record.events)
-      return {
-        ref,
-        id: record.id,
-        project: record.project,
-        createdAt: record.createdAt,
-        status: record.status,
-        kind: record.kind,
-        ...(state.interview && { audience: state.interview.audience }),
-        ...(state.interview?.count && { count: state.interview.count }),
-        reached: state.outcomes?.length ?? 0,
-      }
+      if (!state.run) return []
+      const score = scoreOf(state)
+      return [
+        {
+          ref,
+          id: record.id,
+          project: record.project,
+          createdAt: record.createdAt,
+          status: record.status,
+          run: state.run,
+          reached: state.run.mode === 'learn' ? state.steps.length : score.answered,
+          points: score.points,
+        },
+      ]
     })
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 }
 
 /** One record by its ref, or undefined if the ref is not a record file under home. */
-export function readRecord(home: string, ref: string): InterviewRecord | undefined {
+export function readRecord(home: string, ref: string): RunRecord | undefined {
   const parts = ref.split('/')
   if (parts.length !== 2 || parts.some((p) => !p || p === '.' || p === '..' || p.includes('\\'))) {
     return undefined

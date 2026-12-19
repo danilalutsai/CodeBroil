@@ -3,13 +3,15 @@ import type { AddressInfo } from 'node:net'
 import { extname, join, normalize } from 'node:path'
 import {
   AnswerInput,
-  NextRequest,
+  Mode,
   type PageState,
-  QuestionRef,
+  type ScopeOptions,
   StartChoice,
 } from '@codebroil/shared'
 import { serve } from '@hono/node-server'
 import { Hono } from 'hono'
+import { z } from 'zod'
+import { CitationError } from './excerpt.js'
 import { type Session, SessionError } from './session.js'
 import { listRecords, markAbandoned, readRecord } from './store.js'
 
@@ -39,84 +41,45 @@ function serveWeb(app: Hono, webDir: string | undefined) {
   })
 }
 
-/** What the page talks to: the current session (it changes when a new one starts) and the next-step action. */
+/** What the page talks to. */
 export interface PageHost {
-  session(): Session
-  /** State the page needs that is not derived from the session's events. */
-  extras(): Partial<PageState>
-  /** "Interview me on this" / "Study this Topic" while the agent waits; SessionError otherwise. */
-  next(request: NextRequest): Promise<void>
+  session: Session
+  /** The state the page may see. */
+  state(): PageState
+  scopes(): ScopeOptions
+  start(choice: StartChoice): Promise<void>
+  /** Start a run built on the one just finished, while the agent waits. */
+  next(mode: Mode): Promise<void>
 }
 
 /** HTTP surface used by the page: read state, post user actions, and the built page itself. */
 export function createPageApp(host: PageHost, webDir: string | undefined): Hono {
   const app = new Hono()
 
-  app.get('/api/mode', (c) => c.json({ mode: 'interview' }))
-  app.get('/api/state', (c) => c.json({ ...host.session().getState(), ...host.extras() }))
+  app.get('/api/mode', (c) => c.json({ mode: 'live' }))
+  app.get('/api/state', (c) => c.json(host.state()))
+  app.get('/api/scopes', (c) => c.json(host.scopes()))
 
-  app.post('/api/next', async (c) => {
-    const parsed = NextRequest.safeParse(await c.req.json().catch(() => null))
-    if (!parsed.success) return c.json({ error: 'Say what to do next' }, 400)
-    try {
-      await host.next(parsed.data)
-    } catch (e) {
-      if (e instanceof SessionError) return c.json({ error: e.message }, 409)
-      throw e
-    }
-    return c.json({ ok: true })
-  })
-
-  app.post('/api/start', async (c) => {
-    const parsed = StartChoice.safeParse(await c.req.json().catch(() => null))
-    if (!parsed.success) return c.json({ error: 'Pick an Audience and a Question count' }, 400)
-    try {
-      host.session().start(parsed.data)
-    } catch (e) {
-      if (e instanceof SessionError) return c.json({ error: e.message }, 409)
-      throw e
-    }
-    return c.json({ ok: true })
-  })
-
-  for (const [path, act] of [
-    ['/api/skip', (id: string) => host.session().skip(id)],
-    ['/api/hint', (id: string) => host.session().requestHint(id)],
-  ] as const) {
+  function action<T>(path: string, schema: z.ZodType<T>, run: (body: T) => unknown) {
     app.post(path, async (c) => {
-      const parsed = QuestionRef.safeParse(await c.req.json().catch(() => null))
-      if (!parsed.success) return c.json({ error: 'questionId is required' }, 400)
+      const parsed = schema.safeParse(await c.req.json().catch(() => null))
+      if (!parsed.success) return c.json({ error: 'Invalid request' }, 400)
       try {
-        act(parsed.data.questionId)
+        await run(parsed.data)
       } catch (e) {
-        if (e instanceof SessionError) return c.json({ error: e.message }, 409)
+        if (e instanceof SessionError || e instanceof CitationError) {
+          return c.json({ error: e.message }, 409)
+        }
         throw e
       }
-      return c.json({ ok: true })
+      return c.json(host.state())
     })
   }
-
-  app.post('/api/end', (c) => {
-    try {
-      host.session().endEarly()
-    } catch (e) {
-      if (e instanceof SessionError) return c.json({ error: e.message }, 409)
-      throw e
-    }
-    return c.json({ ok: true })
-  })
-
-  app.post('/api/answer', async (c) => {
-    const parsed = AnswerInput.safeParse(await c.req.json().catch(() => null))
-    if (!parsed.success) return c.json({ error: 'An Answer needs questionId and some text' }, 400)
-    try {
-      host.session().submitAnswer(parsed.data)
-    } catch (e) {
-      if (e instanceof SessionError) return c.json({ error: e.message }, 409)
-      throw e
-    }
-    return c.json({ ok: true })
-  })
+  action('/api/start', StartChoice, (choice) => host.start(choice))
+  action('/api/answer', AnswerInput, (answer) => host.session.answer(answer))
+  action('/api/end', z.object({}), () => host.session.endEarly())
+  action('/api/home', z.object({}), () => host.session.home({}))
+  action('/api/next', z.object({ mode: Mode }), ({ mode }) => host.next(mode))
 
   serveWeb(app, webDir)
   return app

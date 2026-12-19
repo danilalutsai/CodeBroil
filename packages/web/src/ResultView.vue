@@ -1,0 +1,63 @@
+<script setup lang="ts">
+import {
+  AUDIENCES,
+  formatPoints,
+  missed,
+  outcomeOf,
+  type PageState,
+  pointsOf,
+  scoreOf,
+} from '@codebroil/shared'
+import { computed } from 'vue'
+import CodeView from './CodeView.vue'
+import NextRun from './NextRun.vue'
+import QuestionCard from './QuestionCard.vue'
+import ScoreScale from './ScoreScale.vue'
+import type { Source } from './source'
+
+const props = defineProps<{ state: PageState; source?: Source; recordId?: string }>()
+const score = computed(() => scoreOf(props.state))
+const answered = computed(() => props.state.questions.filter((q) => q.answer))
+</script>
+
+<template>
+  <section class="result">
+    <header class="result-head">
+      <h1>{{ score.grade }}</h1>
+      <p class="big-points">{{ formatPoints(score.points, false) }}<small> / {{ score.outOf }}</small></p>
+      <p v-if="state.run" class="muted">
+        {{ AUDIENCES[state.run.audience].label }} · {{ state.run.scope.label }}
+        <template v-if="state.ended === 'ended_early'"> · Ended early</template>
+      </p>
+      <p class="breakdown">
+        <span data-outcome="right">✓ {{ score.right }} right ({{ formatPoints(score.right) }})</span>
+        <span data-outcome="wrong">✕ {{ score.wrong }} wrong ({{ formatPoints(score.wrong * -0.5) }})</span>
+        <span data-outcome="skipped">– {{ score.skipped }} skipped</span>
+        <span v-if="score.notePoints">Notes {{ formatPoints(score.notePoints) }}</span>
+      </p>
+    </header>
+    <ScoreScale :state="state" />
+
+    <div v-if="missed(state).length" class="cta">
+      <NextRun
+        mode="learn"
+        label="Learn what I missed"
+        :record-id="recordId ?? state.recordId"
+        :source="source"
+      />
+    </div>
+
+    <h2 v-if="answered.length">Answers</h2>
+    <details v-for="(q, i) in answered" :key="q.id" class="past">
+      <summary>
+        <span class="dot" :data-outcome="outcomeOf(q)" />
+        <span class="past-text">{{ i + 1 }}. {{ q.text }}</span>
+        <span class="points-chip" :data-outcome="outcomeOf(q)">{{ formatPoints(pointsOf(q)) }}</span>
+      </summary>
+      <div class="split">
+        <CodeView :excerpt="q.excerpt" />
+        <QuestionCard :question="q" />
+      </div>
+    </details>
+  </section>
+</template>

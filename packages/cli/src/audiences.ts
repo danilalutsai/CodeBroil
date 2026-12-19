@@ -1,83 +1,74 @@
-import { AUDIENCES, type Audience, type SessionKind } from '@codebroil/shared'
+import { AUDIENCES, type Audience, type Mode } from '@codebroil/shared'
 
-/** Most words a Strong answer may have, per Audience (the same limits as a Recap Topic part). */
-export const WORD_LIMIT: Record<Audience, number> = {
-  non_developer: 120,
-  junior_dev: 200,
-  mid_level_dev: 300,
-  senior_dev: 400,
-  recruiter: 150,
+/** People skim. These hold for every Audience: the level changes the words, not how many. */
+export const LIMITS = {
+  question: 30,
+  option: 18,
+  quizExplanation: 35,
+  /** Lines of code shown beside one Question or Step. */
+  citedLines: 20,
+  keyTermMeaning: 15,
+  noteComment: 20,
+} as const
+
+/** Most words in one Learn explanation. */
+export const STEP_WORDS: Record<Audience, number> = {
+  non_developer: 40,
+  junior_dev: 50,
+  mid_level_dev: 55,
+  senior_dev: 60,
+  recruiter: 40,
 }
 
-export const HINT_WORD_LIMIT = 40
-
-/** Most Key terms per Recap Topic part, per Audience. */
-export const KEY_TERM_LIMIT: Record<Audience, number> = {
-  non_developer: 3,
-  junior_dev: 5,
-  mid_level_dev: 6,
-  senior_dev: 8,
-  recruiter: 3,
-}
-
-const STYLE: Record<Audience, { asks: string; good: string; explains: string }> = {
+const VOICE: Record<Audience, { words: string; about: string }> = {
   non_developer: {
-    asks: 'You are someone who does not write code. Ask what this part does for the people who use the app and why it matters. Never ask about syntax or implementation details.',
-    good: 'Plain everyday words, real-life examples, no unexplained jargon. Jargon the user does not explain counts against the Answer.',
-    explains:
-      'Explain what each part does for the people who use the app and why it matters, in everyday words and real-life comparisons. No syntax, no unexplained jargon.',
+    words:
+      'Everyday words only. No programming terms, function names or syntax, in questions, options or explanations.',
+    about:
+      'what this part does for the people who use the app, and what they would notice if it broke',
   },
   junior_dev: {
-    asks: 'You are a junior developer. Ask the user to walk you through what the code does, step by step: what happens first, what calls what, where the data goes.',
-    good: 'A correct flow in basic terms, in the right order.',
-    explains:
-      'Walk through what the code does step by step: what happens first, what calls what, where the data goes. Name the basic patterns used.',
+    words: 'Simple programming words (function, array, request). Explain anything rarer.',
+    about: 'what the code does step by step, what calls what, and what a value is at some point',
   },
   mid_level_dev: {
-    asks: 'You are a mid-level developer. Ask why this approach was chosen, what breaks if something changes, and how it is or would be tested.',
-    good: 'Real reasons for the choice, concrete consequences of a change, and a sensible way to test it.',
-    explains:
-      'Explain why it is built this way, what the alternatives were, what breaks if it changes, and how it is or could be tested.',
+    words: 'Normal developer vocabulary: patterns, APIs, async, state, testing.',
+    about: 'why it is built this way, what breaks if a line changes, and how to test it',
   },
   senior_dev: {
-    asks: 'You are a senior developer. Ask about scale, failure cases, edge cases and trade-offs: what happens under load, when a dependency fails, or with bad input.',
-    good: 'Precise terms, named trade-offs, and failure cases that are actually possible in this code.',
-    explains:
-      'Explain the design and its trade-offs, the failure and edge cases, and how it behaves under load or with bad input.',
+    words: 'Precise technical vocabulary: concurrency, invariants, failure modes, complexity.',
+    about: 'trade-offs, race conditions, edge cases, failure handling and behaviour at scale',
   },
   recruiter: {
-    asks: 'You are a recruiter. Ask for the story behind the work: the problem, the key choices, the hardest part, and what the user would change now.',
-    good: 'A clear, honest story: problem, choice, result. Concrete details over buzzwords.',
-    explains:
-      'Tell the story of this part: the problem it solves, the key choices, what was hard, and what is worth mentioning in an interview.',
+    words: 'Plain business words. Name a technology only when it matters to the story.',
+    about: 'the problem solved, the key choices, the hard part and the result',
   },
 }
 
-/** The rules the agent follows for the chosen Audience, sent once with the started event. */
-export function rulesFor(audience: Audience, kind: SessionKind = 'interview'): string {
-  if (kind === 'recap') return recapRulesFor(audience)
-  const { label } = AUDIENCES[audience]
-  const { asks, good } = STYLE[audience]
-  return [
-    `Audience: ${label}.`,
-    `How to ask: ${asks} Every Question is about specific lines of the user's code; cite them.`,
-    `A good Answer for this Audience: ${good}`,
-    'Verdicts: "good" = correct and on point for this Audience; "partly_right" = the right idea with a gap or a mistake; "weak" = wrong, off point, or does not answer the Question.',
-    'Never grade on length: a short, precise Answer can be "good", and a long Answer that misses the point is not.',
-    'If the user answers in another language, grade the content and write everything back in English.',
-    `Hints: at most one per Question, at most ${HINT_WORD_LIMIT} words, pitched at this Audience. A Hint never changes the Verdict.`,
-    `Strong answers: pitched at this Audience, at most ${WORD_LIMIT[audience]} words.`,
-  ].join('\n')
-}
-
-function recapRulesFor(audience: Audience): string {
-  const { label } = AUDIENCES[audience]
-  return [
-    `Recap for: ${label}.`,
-    `How to explain: ${STYLE[audience].explains}`,
-    'Send one part per declared Topic, in the order that is easiest to read. Each part explains specific lines of the code; cite them (files of that Topic).',
-    `Each explanation: at most ${WORD_LIMIT[audience]} words, pitched at this Audience.`,
-    `Key terms: at most ${KEY_TERM_LIMIT[audience]} per part, only terms this Audience may not know, each with a short explanation in plain words.`,
-    'Write in English.',
-  ].join('\n')
+/** What the agent must follow, sent once with the started event. */
+export function rulesFor(audience: Audience, mode: Mode, count: number): string {
+  const { words, about } = VOICE[audience]
+  const shared = [
+    `Audience: ${AUDIENCES[audience].label}. Ask about or explain ${about}.`,
+    `Words: ${words}`,
+    `Read only the code in scope. Cite at most ${LIMITS.citedLines} lines each: the few that matter.`,
+    'English. Straight to the point: no intro, no filler, one idea at a time.',
+  ]
+  const own =
+    mode === 'interview'
+      ? [
+          `Write ${count} quiz questions with add_questions. Send the first 3 to 5 quickly so the user can begin, then batches of up to 10.`,
+          `Limits: question ${LIMITS.question} words, each option ${LIMITS.option} words, explanation ${LIMITS.quizExplanation} words.`,
+          'Make them hard and tricky. Wrong options must be things a person who only skimmed the code would believe: true of similar code but not of this one, right effect with the wrong cause, or off by one detail.',
+          'Exactly one option is correct, and the cited code must prove it. Never ask for an opinion.',
+          'All four options have the same length, tone and precision. No jokes, no "all of the above", no "always"/"never" giveaways. The question must not give the answer away.',
+          'Spread the questions over different parts of the scope. Never repeat one.',
+          `Notes: the user may add a Note to an answer. On note_added call grade_note. Accept only if the Note is correct and adds something the chosen option does not say. Length does not matter. Comment in at most ${LIMITS.noteComment} words.`,
+        ]
+      : [
+          `Write ${count} steps with add_steps, in the order that is easiest to learn. Send the first 3 to 5 quickly, then batches of up to 10.`,
+          `Limits: explanation ${STEP_WORDS[audience]} words (2-3 short sentences), at most 2 key terms per step, each meaning ${LIMITS.keyTermMeaning} words. Skip key terms this Audience knows.`,
+          'Each step teaches one thing about the cited lines. Say the most important thing first.',
+        ]
+  return [...shared, ...own].join('\n')
 }

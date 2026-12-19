@@ -1,0 +1,335 @@
+{
+  "questions": [
+    {
+      "id": "q1",
+      "topic": "Saving",
+      "text": "Why write to a .tmp file first, then rename it?",
+      "excerpt": {
+        "file": "packages/cli/src/store.ts",
+        "firstLine": 85,
+        "lines": [
+          "  }",
+          "",
+          "  write(record: RunRecord): void {",
+          "    const tmp = `${this.path}.tmp`",
+          "    writeFileSync(tmp, `${JSON.stringify(record, null, 2)}\\n`)",
+          "    renameSync(tmp, this.path)",
+          "  }",
+          "}",
+          ""
+        ],
+        "highlight": {
+          "startLine": 87,
+          "endLine": 91
+        }
+      },
+      "options": [
+        "It makes the write faster on slow disks",
+        "It stops two servers from sharing a file",
+        "A crash mid-write leaves the old file intact",
+        "It keeps a backup of the previous record"
+      ],
+      "correct": 2,
+      "explanation": "Rename swaps the file in one move. The trap is the backup: the old version is gone once the rename succeeds."
+    },
+    {
+      "id": "q2",
+      "topic": "Abandoned runs",
+      "text": "process.kill(pid, 0) throws EPERM. What does this code conclude?",
+      "excerpt": {
+        "file": "packages/cli/src/store.ts",
+        "firstLine": 92,
+        "lines": [
+          "}",
+          "",
+          "function alive(pid: number | undefined): boolean {",
+          "  if (!pid) return false",
+          "  try {",
+          "    process.kill(pid, 0)",
+          "    return true",
+          "  } catch (e) {",
+          "    return (e as NodeJS.ErrnoException).code === 'EPERM' // exists, owned by someone else",
+          "  }",
+          "}",
+          "",
+          "interface Found {"
+        ],
+        "highlight": {
+          "startLine": 94,
+          "endLine": 102
+        }
+      },
+      "options": [
+        "The process is running",
+        "The process has exited",
+        "The process was just killed",
+        "The pid is not valid"
+      ],
+      "correct": 0,
+      "explanation": "Signal 0 kills nothing, it only checks. EPERM means the process exists but belongs to another user."
+    },
+    {
+      "id": "q3",
+      "topic": "Secrets",
+      "text": "A tracked config.ts has an API key pasted inside. Will it be shown?",
+      "excerpt": {
+        "file": "packages/cli/src/excerpt.ts",
+        "firstLine": 44,
+        "lines": [
+          " * existing, not secret-looking and not gitignored. Throws CitationError otherwise.",
+          " */",
+          "export async function allowedFile(root: string, file: string): Promise<string> {",
+          "  const rel = projectPath(root, file)",
+          "  if (looksSecret(rel)) {",
+          "    throw new CitationError(`${file} looks like it holds secrets; CodeBroil never shows such files`)",
+          "  }",
+          "  const info = await stat(resolve(root, rel)).catch(() => undefined)",
+          "  if (!info?.isFile()) throw new CitationError(`${file} does not exist; use an existing file`)",
+          "  if (await isGitIgnored(root, rel)) {",
+          "    throw new CitationError(`${file} is ignored by git; CodeBroil never shows ignored files`)",
+          "  }",
+          "  return rel",
+          "}",
+          "",
+          "/**"
+        ],
+        "highlight": {
+          "startLine": 46,
+          "endLine": 57
+        }
+      },
+      "options": [
+        "No, the secret check catches it",
+        "No, git ignores files like that",
+        "Yes, but only outside the project",
+        "Yes, only the file name is checked"
+      ],
+      "correct": 3,
+      "explanation": "looksSecret sees the path, never the content. Tracked files also pass the git check."
+    },
+    {
+      "id": "q4",
+      "topic": "Waiting",
+      "text": "Two wait calls overlap. What happens to the older one?",
+      "excerpt": {
+        "file": "packages/cli/src/session.ts",
+        "firstLine": 197,
+        "lines": [
+          "    const ready = this.queue.shift()",
+          "    if (ready) return ready",
+          "    const until = this.nextUntil",
+          "    if (until !== undefined && Date.now() >= until) return { type: 'closed' }",
+          "    // Only one call waits at a time: an older one returns still_waiting, so no event is lost.",
+          "    this.wake?.()",
+          "    const wait = until === undefined ? ms : Math.min(ms, until - Date.now())",
+          "    let timedOut = false",
+          "    let mine: (() => void) | undefined"
+        ],
+        "highlight": {
+          "startLine": 199,
+          "endLine": 203
+        }
+      },
+      "options": [
+        "It returns the next event",
+        "It is woken and returns early",
+        "It keeps waiting in parallel",
+        "It throws an error"
+      ],
+      "correct": 1,
+      "explanation": "this.wake?.() releases the older wait at once, so the next event goes to the newer call."
+    },
+    {
+      "id": "q5",
+      "topic": "Projects",
+      "text": "A repo has two remotes: \"fork\" and \"origin\". Which one names the project?",
+      "excerpt": {
+        "file": "packages/cli/src/store.ts",
+        "firstLine": 56,
+        "lines": [
+          "",
+          "/** The Project's key: its git remote (origin first) or, without one, its folder. */",
+          "export function projectKey(root: string): string {",
+          "  const remotes = git(root, ['remote'])?.split('\\n').filter(Boolean) ?? []",
+          "  const name = remotes.includes('origin') ? 'origin' : remotes[0]",
+          "  const url = name && git(root, ['remote', 'get-url', name])",
+          "  return url ? normalizeRemote(url) : resolve(root)",
+          "}",
+          "",
+          "/** A folder name for a Project key. */"
+        ],
+        "highlight": {
+          "startLine": 58,
+          "endLine": 63
+        }
+      },
+      "options": [
+        "origin, whatever the order",
+        "fork, as it is listed first",
+        "The one pushed to last",
+        "Neither, the folder is used"
+      ],
+      "correct": 0,
+      "explanation": "origin wins when it exists. The first remote is only the fallback, and the folder only when there is no remote."
+    }
+  ],
+  "steps": [
+    {
+      "id": "s1",
+      "title": "Waiting without a timeout",
+      "explanation": "Agents cut off calls that take too long. So each wait is short, and the agent simply asks again. A new wait wakes the older one first.",
+      "excerpt": {
+        "file": "packages/cli/src/session.ts",
+        "firstLine": 197,
+        "lines": [
+          "    const ready = this.queue.shift()",
+          "    if (ready) return ready",
+          "    const until = this.nextUntil",
+          "    if (until !== undefined && Date.now() >= until) return { type: 'closed' }",
+          "    // Only one call waits at a time: an older one returns still_waiting, so no event is lost.",
+          "    this.wake?.()",
+          "    const wait = until === undefined ? ms : Math.min(ms, until - Date.now())",
+          "    let timedOut = false",
+          "    let mine: (() => void) | undefined"
+        ],
+        "highlight": {
+          "startLine": 199,
+          "endLine": 203
+        }
+      },
+      "keyTerms": [
+        {
+          "term": "Polling",
+          "meaning": "asking again and again until there is news"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "title": "Saving without half a file",
+      "explanation": "The record goes to a temporary file, then a rename swaps it in. If the server crashes while writing, the old record is still whole.",
+      "excerpt": {
+        "file": "packages/cli/src/store.ts",
+        "firstLine": 85,
+        "lines": [
+          "  }",
+          "",
+          "  write(record: RunRecord): void {",
+          "    const tmp = `${this.path}.tmp`",
+          "    writeFileSync(tmp, `${JSON.stringify(record, null, 2)}\\n`)",
+          "    renameSync(tmp, this.path)",
+          "  }",
+          "}",
+          ""
+        ],
+        "highlight": {
+          "startLine": 87,
+          "endLine": 91
+        }
+      },
+      "keyTerms": [
+        {
+          "term": "Atomic",
+          "meaning": "happens completely or not at all"
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "title": "Is that server still running?",
+      "explanation": "Signal 0 kills nothing: it only checks that a process exists. EPERM means it exists but belongs to someone else, so it counts as alive.",
+      "excerpt": {
+        "file": "packages/cli/src/store.ts",
+        "firstLine": 92,
+        "lines": [
+          "}",
+          "",
+          "function alive(pid: number | undefined): boolean {",
+          "  if (!pid) return false",
+          "  try {",
+          "    process.kill(pid, 0)",
+          "    return true",
+          "  } catch (e) {",
+          "    return (e as NodeJS.ErrnoException).code === 'EPERM' // exists, owned by someone else",
+          "  }",
+          "}",
+          "",
+          "interface Found {"
+        ],
+        "highlight": {
+          "startLine": 94,
+          "endLine": 102
+        }
+      },
+      "keyTerms": [
+        {
+          "term": "pid",
+          "meaning": "the number the system gives a running program"
+        }
+      ]
+    },
+    {
+      "id": "s4",
+      "title": "Files it refuses to show",
+      "explanation": "Three checks run in order: inside the project, no secret-looking name, not ignored by git. Only names are checked, so a key pasted into normal code still passes.",
+      "excerpt": {
+        "file": "packages/cli/src/excerpt.ts",
+        "firstLine": 44,
+        "lines": [
+          " * existing, not secret-looking and not gitignored. Throws CitationError otherwise.",
+          " */",
+          "export async function allowedFile(root: string, file: string): Promise<string> {",
+          "  const rel = projectPath(root, file)",
+          "  if (looksSecret(rel)) {",
+          "    throw new CitationError(`${file} looks like it holds secrets; CodeBroil never shows such files`)",
+          "  }",
+          "  const info = await stat(resolve(root, rel)).catch(() => undefined)",
+          "  if (!info?.isFile()) throw new CitationError(`${file} does not exist; use an existing file`)",
+          "  if (await isGitIgnored(root, rel)) {",
+          "    throw new CitationError(`${file} is ignored by git; CodeBroil never shows ignored files`)",
+          "  }",
+          "  return rel",
+          "}",
+          "",
+          "/**"
+        ],
+        "highlight": {
+          "startLine": 46,
+          "endLine": 57
+        }
+      },
+      "keyTerms": []
+    },
+    {
+      "id": "s5",
+      "title": "One name per project",
+      "explanation": "The git remote names the project, so two clones share one history. origin wins; without any remote, the folder path is used.",
+      "excerpt": {
+        "file": "packages/cli/src/store.ts",
+        "firstLine": 56,
+        "lines": [
+          "",
+          "/** The Project's key: its git remote (origin first) or, without one, its folder. */",
+          "export function projectKey(root: string): string {",
+          "  const remotes = git(root, ['remote'])?.split('\\n').filter(Boolean) ?? []",
+          "  const name = remotes.includes('origin') ? 'origin' : remotes[0]",
+          "  const url = name && git(root, ['remote', 'get-url', name])",
+          "  return url ? normalizeRemote(url) : resolve(root)",
+          "}",
+          "",
+          "/** A folder name for a Project key. */"
+        ],
+        "highlight": {
+          "startLine": 58,
+          "endLine": 63
+        }
+      },
+      "keyTerms": [
+        {
+          "term": "Remote",
+          "meaning": "the online copy a repo is linked to"
+        }
+      ]
+    }
+  ]
+}
