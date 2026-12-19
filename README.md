@@ -2,6 +2,10 @@
 
 Know your own code. Your coding agent quizzes you on your repo, or explains it to you, on a local page.
 
+![A quiz question with one right and one wrong answer, then Learn](https://raw.githubusercontent.com/danilalutsai/CodeBroil/main/docs/images/demo.gif)
+
+[Try the demo](https://danilalutsai.github.io/CodeBroil/)
+
 - **Interview**: a tricky A/B/C/D quiz about real lines of your code. Right +1, wrong −0.5, a good Note +0.25.
 - **Learn**: short explanations beside the code, then a quiz on what you just read.
 

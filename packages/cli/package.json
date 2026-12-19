@@ -1,6 +1,6 @@
 {
   "name": "codebroil",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Know your own code: your coding agent quizzes you on your repo, or explains it.",
   "keywords": [
     "mcp",
