@@ -57,7 +57,7 @@ function forward() {
     </div>
 
     <div v-else class="split">
-      <CodeView :key="question.id" v-rise :excerpt="question.excerpt" />
+      <CodeView :key="question.id" v-rise:left :excerpt="question.excerpt" />
       <div>
         <p class="crumb">
           {{ number }} / {{ state.run?.count }} <span class="tag">{{ question.topic }}</span>

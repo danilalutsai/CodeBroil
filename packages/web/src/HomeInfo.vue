@@ -1,9 +1,20 @@
 <script setup lang="ts">
+import { onMounted, onUnmounted, ref } from 'vue'
 import InstallBox from './InstallBox.vue'
-import { vRise } from './motion'
+import { guideLine, vRise, vTilt } from './motion'
 
 /** What CodeBroil is for and how to use it. Under the main screen of the app and the website. */
 defineProps<{ installed?: boolean }>()
+
+const guide = ref<HTMLElement>()
+const line = ref<HTMLElement>()
+let made: { kill(): void }[] = []
+onMounted(() => {
+  if (guide.value && line.value) made = guideLine(guide.value, line.value)
+})
+onUnmounted(() => {
+  for (const t of made) t.kill()
+})
 </script>
 
 <template>
@@ -11,15 +22,15 @@ defineProps<{ installed?: boolean }>()
     <section>
       <h2>What it is for</h2>
       <ul v-rise.children.scroll class="cards">
-        <li>
+        <li v-tilt>
           <h3>Find the gaps</h3>
           <p>See which parts of your app you understand, and which ones you only shipped.</p>
         </li>
-        <li>
+        <li v-tilt>
           <h3>Fill them</h3>
           <p>Get each part explained beside the real code, in words that fit your level.</p>
         </li>
-        <li>
+        <li v-tilt>
           <h3>Nothing to sign up for</h3>
           <p>It runs on your computer. Your own coding agent is the AI, so no API key.</p>
         </li>
@@ -28,7 +39,8 @@ defineProps<{ installed?: boolean }>()
 
     <section>
       <h2>{{ installed ? 'How it works' : 'How to start' }}</h2>
-      <ol v-rise.children.scroll class="guide">
+      <ol ref="guide" v-rise.children.scroll class="guide">
+        <span ref="line" class="guide-line" aria-hidden="true" />
         <li v-if="!installed">
           <h3>Add it to your agent</h3>
           <p class="muted">You need Node 22 or newer. Copy this once:</p>

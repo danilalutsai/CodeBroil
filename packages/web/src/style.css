@@ -235,10 +235,6 @@ input:not([type="radio"]) {
 .home .center {
   margin-top: 0;
 }
-.home em {
-  font-style: normal;
-  color: var(--brand);
-}
 .modes {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -286,6 +282,44 @@ input:not([type="radio"]) {
   margin-top: 0.5rem;
 }
 
+/* Motion */
+.intro h1 {
+  perspective: 600px;
+}
+.word {
+  display: inline-block;
+}
+/* Vue drops the spaces between elements on separate lines. */
+.word + .word {
+  margin-left: 0.25em;
+}
+.brand {
+  position: relative;
+  color: var(--brand);
+}
+.swoosh {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0.02em;
+  height: 0.09em;
+  border-radius: 1em;
+  background: var(--brand);
+  transform-origin: left;
+}
+.spark {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -4px;
+  border-radius: 50%;
+  background: var(--brand);
+  pointer-events: none;
+}
+.spark:nth-child(3n) {
+  background: var(--good);
+}
+
 /* What it is for, how to use it */
 .info {
   max-width: 640px;
@@ -323,7 +357,17 @@ input:not([type="radio"]) {
   color: var(--brand);
 }
 .guide {
+  position: relative;
   counter-reset: step;
+}
+.guide-line {
+  position: absolute;
+  left: calc(0.9rem - 1px);
+  top: 1rem;
+  bottom: 2rem;
+  width: 2px;
+  background: var(--brand);
+  transform-origin: top;
 }
 .guide > li {
   counter-increment: step;
@@ -343,6 +387,13 @@ input:not([type="radio"]) {
   background: var(--brand-soft);
   color: var(--brand);
   font-weight: 700;
+  transition:
+    background 0.3s,
+    color 0.3s;
+}
+.guide > li.lit::before {
+  background: var(--brand);
+  color: var(--brand-fg);
 }
 .guide .pills {
   margin-top: 0.8rem;
@@ -406,7 +457,7 @@ input:not([type="radio"]) {
   border-left: 3px solid transparent;
 }
 .line.hl {
-  background: var(--code-hl);
+  background: linear-gradient(to right, var(--code-hl) var(--sweep, 100%), transparent 0);
   border-left-color: var(--brand);
 }
 .num {
@@ -663,6 +714,7 @@ input:not([type="radio"]) {
 
 /* Result */
 .result-head {
+  position: relative;
   text-align: center;
   padding: 1rem 0;
 }
@@ -1036,6 +1088,7 @@ input:not([type="radio"]) {
     gap: 0.2rem 1rem;
   }
 }
+/* Must beat every other rule: people asked their system for no motion. */
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;
