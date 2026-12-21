@@ -35,12 +35,14 @@ export const question = (n: number | string, extra: Record<string, unknown> = {}
   question: `What is value ${n}?`,
   correct: `right ${n}`,
   wrong: [`wrong x${n}`, `wrong y${n}`, `wrong z${n}`],
+  kind: 'file',
   explanation: 'Because line 1 says so.',
   citation: { file: 'src/a.ts', startLine: 1, endLine: 2 },
   ...extra,
 })
 export const step = (n: number | string, extra: Record<string, unknown> = {}) => ({
   title: `Step ${n}`,
+  kind: 'file',
   explanation: `Explains ${n}.`,
   citation: { file: 'src/a.ts', startLine: 1, endLine: 2 },
   keyTerms: [{ term: 'const', meaning: 'a name that keeps its value' }],

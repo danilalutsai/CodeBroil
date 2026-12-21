@@ -1,16 +1,26 @@
 import { z } from 'zod'
 
-/** Lines of one file that a Question or a Step points at. Lines are 1-based and inclusive. */
+/** What a Question or a Step points at: a file, or lines of it (1-based and inclusive). */
 export const Citation = z
   .object({
     file: z.string().min(1).describe('Path relative to the Project root'),
-    startLine: z.number().int().min(1),
-    endLine: z.number().int().min(1),
+    startLine: z
+      .number()
+      .int()
+      .min(1)
+      .optional()
+      .describe('Leave out both lines for the whole file'),
+    endLine: z.number().int().min(1).optional(),
   })
-  .refine((c) => c.endLine >= c.startLine, { message: 'endLine must be >= startLine' })
+  .refine((c) => (c.startLine === undefined) === (c.endLine === undefined), {
+    message: 'Give both startLine and endLine, or neither for the whole file',
+  })
+  .refine((c) => (c.endLine ?? 1) >= (c.startLine ?? 1), {
+    message: 'endLine must be >= startLine',
+  })
 export type Citation = z.infer<typeof Citation>
 
-/** Cited lines with a little context around them. */
+/** Cited lines with a little context around them, or the start of a file cited as a whole. */
 export interface Excerpt {
   file: string
   /** 1-based number of the first line in `lines`. */
@@ -18,7 +28,10 @@ export interface Excerpt {
   lines: string[]
   /** Earlier lines the highlighter needs to know where it is, e.g. `<script>`. Not shown. */
   lead?: string[]
-  highlight: { startLine: number; endLine: number }
+  /** The cited lines. Missing when the whole file is meant. */
+  highlight?: { startLine: number; endLine: number }
+  /** How many lines the file had. */
+  totalLines?: number
 }
 
 /** Interview: a quiz with points. Learn: short explanations, Step by Step. */
@@ -43,16 +56,30 @@ export const AUDIENCES: Record<Audience, { label: string; hint: string }> = {
   recruiter: { label: 'Recruiter', hint: 'The story behind the work' },
 }
 
+/** How wide a Question or a Step looks: the whole part, one file, or some lines. */
+export const Kind = z.enum(['overview', 'file', 'detail'])
+export type Kind = z.infer<typeof Kind>
+export const KINDS: Record<Kind, string> = {
+  overview: 'Big picture',
+  file: 'Whole file',
+  detail: 'Detail',
+}
+
 /** How many Questions (Interview) or Steps (Learn). */
 export const COUNTS = [5, 10, 20, 50] as const
 export const DEFAULT_COUNT = 10
-const Count = z.number().int().min(1).max(50)
+export const MAX_COUNT = 50
+const Count = z.number().int().min(1).max(MAX_COUNT)
 
 /** What the user picks on the main screen. */
 export const StartChoice = z.object({
   mode: Mode,
   audience: Audience,
-  count: Count.refine((n) => (COUNTS as readonly number[]).includes(n)),
+  /** "all": as many as it takes to cover every file of the part. */
+  count: z.union([
+    z.literal('all'),
+    Count.refine((n) => (COUNTS as readonly number[]).includes(n)),
+  ]),
   /** Folders, files or packages, comma-separated. Empty means the whole Project. */
   scope: z.string().trim().max(500),
 })
@@ -86,7 +113,17 @@ export const StartSessionInput = z.object({
     .describe('Record id, only when the prompt gives one. Starts at once on the same code.'),
 })
 
+const kind = Kind.describe(
+  'overview: the whole part and how its files work together. file: what one file is responsible for. detail: some lines.',
+)
+const alsoSee = z
+  .array(Citation)
+  .max(8)
+  .default([])
+  .describe('Other files the user should be able to open beside it, most important first')
+
 export const QuestionInput = z.object({
+  kind,
   topic: z.string().trim().min(1).max(40).describe('1-3 words naming the part of the code'),
   question: z.string().trim().min(1),
   correct: z.string().trim().min(1).describe('The one correct option'),
@@ -100,6 +137,7 @@ export const QuestionInput = z.object({
     .min(1)
     .describe('Why the correct option is right and where the trap is. Never mention letters.'),
   citation: Citation,
+  alsoSee,
 })
 export const AddQuestionsInput = z.object({ questions: z.array(QuestionInput).min(1).max(10) })
 
@@ -109,10 +147,20 @@ export const KeyTerm = z.object({
 })
 export type KeyTerm = z.infer<typeof KeyTerm>
 
+/** A titled part of a longer explanation. */
+export const Section = z.object({
+  heading: z.string().trim().min(1).max(40),
+  text: z.string().trim().min(1),
+})
+export type Section = z.infer<typeof Section>
+
 export const StepInput = z.object({
+  kind,
   title: z.string().trim().min(1).max(60),
-  explanation: z.string().trim().min(1),
+  explanation: z.string().trim().min(1).describe('The main point, before the sections'),
+  sections: z.array(Section).max(4).default([]),
   citation: Citation,
+  alsoSee,
   keyTerms: z.array(KeyTerm).max(2).default([]),
 })
 export const AddStepsInput = z.object({ steps: z.array(StepInput).min(1).max(10) })
@@ -129,8 +177,9 @@ export interface BasedOn {
   title: string
   text: string
   file: string
-  startLine: number
-  endLine: number
+  /** Missing when it was about the whole file. */
+  startLine?: number
+  endLine?: number
 }
 
 /** What one wait_for_user call returns. Exactly one per call. */

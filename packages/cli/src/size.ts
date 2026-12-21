@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { closeSync, openSync, readdirSync, readSync, statSync } from 'node:fs'
+import { closeSync, openSync, readdirSync, readFileSync, readSync, statSync } from 'node:fs'
 import { basename, extname, join, relative } from 'node:path'
 
 /** Default for the size above which the user must pick a part, in estimated tokens. */
@@ -118,4 +118,23 @@ export function estimateTokens(root: string, paths: string[] = []): number {
     }
   }
   return Math.round(chars / 4)
+}
+
+/** Text about the code rather than code: no Step of its own. */
+const NOT_CODE = /(^|\/)(\.[^/]*|LICENSE[^/]*|[^/]*\.(md|mdx|txt|log|csv|map|snap))$/i
+
+/** The code files a run about `paths` should cover, with their number of lines. */
+export function codeFiles(root: string, paths: string[] = []): { file: string; lines: number }[] {
+  return (trackedFiles(root) ?? walk(root))
+    .filter((f) => counts(f) && !NOT_CODE.test(f) && inScope(f, paths))
+    .flatMap((file) => {
+      const path = join(root, file)
+      try {
+        if (!statSync(path).isFile() || isBinary(path)) return []
+        const lines = readFileSync(path, 'utf8').trimEnd().split('\n').length
+        return [{ file, lines }]
+      } catch {
+        return [] // deleted but still tracked
+      }
+    })
 }

@@ -90,16 +90,16 @@ describe('Interview quiz', () => {
       expect(res.isError).toBe(true)
       return res.text
     }
-    const long = 'word '.repeat(31)
-    expect(await refused({ question: long })).toContain('at most 30')
-    expect(await refused({ correct: long })).toContain('at most 18')
-    expect(await refused({ explanation: long + long })).toContain('at most 35')
+    const long = 'word '.repeat(41)
+    expect(await refused({ question: long })).toContain('at most 40')
+    expect(await refused({ correct: long })).toContain('at most 20')
+    expect(await refused({ explanation: long + long })).toContain('at most 60')
     expect(
       await refused({ correct: 'right, because the value is assigned on the very first line' }),
     ).toContain('gives it away')
     expect(await refused({ wrong: ['same', 'same', 'other one'] })).toContain('must differ')
     const cite = (file: string, endLine = 1) => ({ citation: { file, startLine: 1, endLine } })
-    expect(await refused(cite('src/a.ts', 21))).toContain('at most 20')
+    expect(await refused(cite('src/a.ts', 121))).toContain('at most 120')
     expect(await refused(cite('src/b.ts', 9))).toContain('has 1 lines')
     expect(await refused(cite('packages/api/index.ts'))).toContain('outside the scope')
     expect(await refused(cite('.env'))).toContain('secrets')

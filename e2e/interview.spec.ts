@@ -9,14 +9,14 @@ import { expect, test } from '@playwright/test'
 const BIN = join(import.meta.dirname, '../packages/cli/dist/main.js')
 
 const FILES: Record<string, string> = {
-  'src/grade.ts':
-    'export function grade(score: number) {\n  return score > 50 ? "pass" : "fail"\n}\n',
+  'src/grade.ts': `export function grade(score: number) {\n  return score > 50 ? "pass" : "fail"\n}\n${'// more\n'.repeat(200)}`,
   'src/Page.vue':
     '<script setup lang="ts">\n\n\n\n\nconst total = 1\n</script>\n\n<template>\n  <p>{{ total }}</p>\n</template>\n',
   'src/store.ts': 'export const store = new Map<string, number>()\n',
 }
 const citation = { file: 'src/grade.ts', startLine: 2, endLine: 2 }
 const question = (n: number) => ({
+  kind: 'file',
   topic: 'Grading',
   question: `What does grade return, case ${n}?`,
   correct: `correct ${n}`,
@@ -88,10 +88,24 @@ test('Learn, then a quiz on it, with the real server, page and a scripted agent'
     expect(await agent.waitFor('started')).toMatchObject({ mode: 'learn', scope: { label: 'src' } })
 
     // Learn, with the steps arriving in two batches
-    const step = (n: number) => ({ title: `Title ${n}`, explanation: `Explains ${n}.`, citation })
+    const step = (n: number) => ({
+      kind: 'file',
+      title: `Title ${n}`,
+      explanation: `Explains ${n}.`,
+      citation,
+    })
     await agent.call('add_steps', { steps: [1, 2].map(step) })
     await expect(page.getByText('Explains 2.')).toBeVisible()
     await expect(page.getByText('Writing more…')).toBeVisible()
+
+    // The window holds the whole file, and polling leaves the user's scrolling alone
+    const code = page.getByRole('region', { name: 'Code of src/grade.ts' }).first()
+    await expect(code.locator('.line')).toHaveCount(203)
+    await code.evaluate((el) => {
+      el.scrollTop = 900
+    })
+    await page.waitForTimeout(2500)
+    expect(await code.evaluate((el) => el.scrollTop)).toBe(900)
     await agent.call('add_steps', { steps: [3, 4, 5].map(step) })
     const quiz = agent.waitFor('started')
     await page.getByRole('button', { name: 'Yes, quiz me' }).click()

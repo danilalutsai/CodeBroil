@@ -5,7 +5,7 @@ import { vRise, vTilt } from './motion'
 const model = defineModel<Mode>()
 const MODES: { value: Mode; label: string; hint: string }[] = [
   { value: 'interview', label: 'Interview', hint: 'A tricky quiz, with points' },
-  { value: 'learn', label: 'Learn', hint: 'Explanations beside the code' },
+  { value: 'learn', label: 'Learn', hint: 'Your app explained, file by file' },
 ]
 </script>
 

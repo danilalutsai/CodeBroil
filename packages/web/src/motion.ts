@@ -114,16 +114,15 @@ export function heroIn(root: HTMLElement) {
     })
 }
 
-/** Highlighted code lines fill from the left once they are in view. */
-export function sweep(lines: Element[]) {
-  if (still.matches || !lines.length) return
-  gsap.set(lines, { '--sweep': '0%' })
+/** The cited lines of a code window fill from the left once it is in view. */
+export function sweep(code: HTMLElement) {
+  if (still.matches) return
+  gsap.set(code, { '--sweep': '0%' })
   return ScrollTrigger.create({
-    trigger: lines[0],
+    trigger: code,
     start: 'top 90%',
     once: true,
-    onEnter: () =>
-      gsap.to(lines, { '--sweep': '100%', duration: 0.5, stagger: 0.05, ease: 'power2.out' }),
+    onEnter: () => gsap.to(code, { '--sweep': '100%', duration: 0.7, ease: 'power2.out' }),
   })
 }
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AUDIENCES, type PageState } from '@codebroil/shared'
+import { AUDIENCES, KINDS, type PageState } from '@codebroil/shared'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import CodeView from './CodeView.vue'
 import { vRise } from './motion'
@@ -12,6 +12,19 @@ const steps = computed(() => state.value?.steps ?? [])
 const total = computed(() => state.value?.run?.count ?? 0)
 const writing = computed(() => state.value?.status === 'active')
 const declined = ref(false)
+
+/** Lines starting with "- " are a list, the rest is text. */
+function blocks(text: string) {
+  const out: { list: boolean; lines: string[] }[] = []
+  for (const line of text.split('\n')) {
+    const item = /^\s*[-•]\s+(.*)/.exec(line)?.[1]
+    const last = out.at(-1)
+    const list = item !== undefined
+    if (last?.list === list) last.lines.push(item ?? line)
+    else if (line.trim()) out.push({ list, lines: [item ?? line] })
+  }
+  return out
+}
 
 // The scroll scale: which Step is at reading height, and how far through all of them.
 const list = ref<HTMLElement>()
@@ -83,11 +96,22 @@ watch([() => steps.value.length, writing], () => nextTick(onScroll))
       <div>
         <div ref="list">
           <article v-for="(s, i) in steps" :key="s.id" v-rise.scroll class="step">
-            <h2><span class="step-n">{{ i + 1 }}</span> {{ s.title }}</h2>
+            <h2><span class="step-n">{{ i + 1 }}</span> {{ s.title }}
+              <span v-if="s.kind" class="tag">{{ KINDS[s.kind] }}</span>
+            </h2>
             <div class="split">
-              <CodeView :excerpt="s.excerpt" />
+              <CodeView :excerpt="s.excerpt" :more="s.more" />
               <div>
                 <p class="explanation">{{ s.explanation }}</p>
+                <section v-for="x in s.sections" :key="x.heading" class="section">
+                  <h3>{{ x.heading }}</h3>
+                  <template v-for="(b, k) in blocks(x.text)" :key="k">
+                    <ul v-if="b.list">
+                      <li v-for="(l, m) in b.lines" :key="m">{{ l }}</li>
+                    </ul>
+                    <p v-else>{{ b.lines.join('\n') }}</p>
+                  </template>
+                </section>
                 <dl v-if="s.keyTerms.length" class="terms">
                   <div v-for="k in s.keyTerms" :key="k.term">
                     <dt>{{ k.term }}</dt>

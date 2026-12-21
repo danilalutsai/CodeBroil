@@ -36,9 +36,9 @@ describe('Learn, and the run after it', () => {
 
   it('allows the same amount of text at any level', async () => {
     await h.begin({ mode: 'learn', audience: 'non_developer' })
-    const long = await add(step(1, { explanation: 'word '.repeat(91) }))
-    expect(long.text).toContain('at most 90')
-    expect((await add(step(1, { explanation: 'word '.repeat(90) }))).isError).toBe(false)
+    const long = await add(step(1, { explanation: 'word '.repeat(111) }))
+    expect(long.text).toContain('at most 110')
+    expect((await add(step(1, { explanation: 'word '.repeat(110) }))).isError).toBe(false)
     const terms = times(3, (i) => ({ term: `t${i}`, meaning: 'm' }))
     expect((await add(step(1, { keyTerms: terms }))).isError).toBe(true)
   })
