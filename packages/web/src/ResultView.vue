@@ -8,9 +8,9 @@ import {
   pointsOf,
   scoreOf,
 } from '@codebroil/shared'
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import CodeView from './CodeView.vue'
-import { useCounter, vRise } from './motion'
+import { celebrate, useCounter } from './motion'
 import NextRun from './NextRun.vue'
 import QuestionCard from './QuestionCard.vue'
 import ScoreScale from './ScoreScale.vue'
@@ -19,12 +19,14 @@ import type { Source } from './source'
 const props = defineProps<{ state: PageState; source?: Source; recordId?: string }>()
 const score = computed(() => scoreOf(props.state))
 const points = useCounter(() => score.value.points, 0)
+const head = ref<HTMLElement>()
+onMounted(() => head.value && celebrate(head.value, score.value.ratio >= 0.7))
 const answered = computed(() => props.state.questions.filter((q) => q.answer))
 </script>
 
 <template>
   <section class="result">
-    <header v-rise.children class="result-head">
+    <header ref="head" class="result-head">
       <h1>{{ score.grade }}</h1>
       <p class="big-points">{{ formatPoints(points, false) }}<small> / {{ score.outOf }}</small></p>
       <p v-if="state.run" class="muted">

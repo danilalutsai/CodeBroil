@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Mode } from '@codebroil/shared'
+import { vRise, vTilt } from './motion'
 
 const model = defineModel<Mode>()
 const MODES: { value: Mode; label: string; hint: string }[] = [
@@ -9,11 +10,12 @@ const MODES: { value: Mode; label: string; hint: string }[] = [
 </script>
 
 <template>
-  <div class="modes">
+  <div v-rise.children="0.35" class="modes">
     <button
       v-for="m in MODES"
       :key="m.value"
       type="button"
+      v-tilt
       class="mode"
       :class="{ on: model === m.value }"
       :aria-pressed="model === m.value"

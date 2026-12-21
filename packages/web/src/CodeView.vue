@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { Excerpt } from '@codebroil/shared'
-import { ref, watchEffect } from 'vue'
+import { onMounted, onUnmounted, ref, watchEffect } from 'vue'
 import { highlightLines, type Token } from './highlight'
+import { sweep } from './motion'
 
 const props = defineProps<{ excerpt: Excerpt }>()
 
@@ -17,6 +18,13 @@ watchEffect(async () => {
   }
 })
 
+const root = ref<HTMLElement>()
+let trigger: { kill(): void } | undefined
+onMounted(() => {
+  trigger = sweep(Array.from(root.value?.querySelectorAll('.line.hl') ?? []))
+})
+onUnmounted(() => trigger?.kill())
+
 const isCited = (i: number) => {
   const n = props.excerpt.firstLine + i
   return n >= props.excerpt.highlight.startLine && n <= props.excerpt.highlight.endLine
@@ -24,7 +32,7 @@ const isCited = (i: number) => {
 </script>
 
 <template>
-  <figure class="code">
+  <figure ref="root" class="code">
     <figcaption>{{ excerpt.file }}</figcaption>
     <pre><code><span
       v-for="(line, i) in excerpt.lines"
