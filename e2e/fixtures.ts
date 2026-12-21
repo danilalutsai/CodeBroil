@@ -38,14 +38,7 @@ export function sampleInterview(): RunRecord {
   }))
   const scope = { label: 'src', paths: ['src'] }
   return record('sample-interview', 0, [
-    {
-      at: at(0),
-      type: 'started',
-      mode: 'interview',
-      audience: 'senior_dev',
-      count: 3,
-      scope,
-    },
+    { at: at(0), type: 'started', mode: 'interview', audience: 'senior_dev', count: 3, scope },
     { at: at(1), type: 'questions', questions },
     { at: at(2), type: 'answered', questionId: 'q1', choice: 1 },
     { at: at(4), type: 'answered', questionId: 'q2', choice: 0 },
@@ -64,14 +57,7 @@ export function sampleLearn(): RunRecord {
   }))
   const scope = { label: 'Whole project', paths: [] }
   return record('sample-learn', 20, [
-    {
-      at: at(20),
-      type: 'started',
-      mode: 'learn',
-      audience: 'junior_dev',
-      count: 5,
-      scope,
-    },
+    { at: at(20), type: 'started', mode: 'learn', audience: 'junior_dev', count: 5, scope },
     { at: at(21), type: 'steps', steps },
     { at: at(21), type: 'ended', reason: 'completed' },
   ])
@@ -84,10 +70,7 @@ export function homeWith(records: RunRecord[]) {
     mkdirSync(dir, { recursive: true })
     writeFileSync(join(dir, `${r.id}.json`), JSON.stringify(r))
   }
-  return {
-    home,
-    cleanup: () => rmSync(home, { recursive: true, force: true }),
-  }
+  return { home, cleanup: () => rmSync(home, { recursive: true, force: true }) }
 }
 
 /** Runs `codebroil open` and resolves with its URL. */
@@ -107,10 +90,7 @@ export function openHistory(home: string): Promise<{ url: string; proc: ChildPro
 }
 
 /** Serves the built public site (packages/web/dist-site) on a free port. */
-export async function serveSite(): Promise<{
-  url: string
-  close: () => Promise<void>
-}> {
+export async function serveSite(): Promise<{ url: string; close: () => Promise<void> }> {
   const { createServer } = await import('node:http')
   const { readFile } = await import('node:fs/promises')
   const { extname, normalize } = await import('node:path')
@@ -128,9 +108,7 @@ export async function serveSite(): Promise<{
     const file = join(root, path.endsWith('/') ? `${path}index.html` : path)
     try {
       const body = await readFile(file)
-      res.writeHead(200, {
-        'content-type': types[extname(file)] ?? 'application/octet-stream',
-      })
+      res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' })
       res.end(body)
     } catch {
       res.writeHead(404).end()
