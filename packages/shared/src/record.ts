@@ -1,4 +1,4 @@
-import type { Audience, BasedOn, Excerpt, KeyTerm, Mode, Scope } from './index.js'
+import type { Audience, BasedOn, Excerpt, KeyTerm, Kind, Mode, Scope, Section } from './index.js'
 
 /** Bump when the record format changes. Version 1 (typed Answers) is no longer read. */
 export const SCHEMA_VERSION = 2
@@ -8,7 +8,11 @@ export interface QuizQuestion {
   id: string
   topic: string
   text: string
+  /** Missing in records from before 1.1, as is `more`. */
+  kind?: Kind
   excerpt: Excerpt
+  /** Other files to look at. */
+  more?: Excerpt[]
   options: string[]
   /** Index in options. Hidden from the page until the Question is answered. */
   correct?: number
@@ -22,7 +26,10 @@ export interface Step {
   id: string
   title: string
   explanation: string
+  sections?: Section[]
+  kind?: Kind
   excerpt: Excerpt
+  more?: Excerpt[]
   keyTerms: KeyTerm[]
 }
 
@@ -37,6 +44,8 @@ export interface Run {
   mode: Mode
   audience: Audience
   count: number
+  /** The user asked for every file of the Scope. */
+  every?: boolean
   scope: Scope
   from?: RunLink
   basedOn?: BasedOn[]

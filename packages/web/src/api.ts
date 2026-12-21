@@ -35,6 +35,9 @@ export const postEnd = () => post('./api/end', {})
 export const postExit = () => post('./api/home', {})
 export const postNext = (mode: Mode) => post('./api/next', { mode })
 
+export const fetchFile = async (path: string) =>
+  (await get<{ lines: string[] }>(`./api/file?path=${encodeURIComponent(path)}`)).lines
+
 export const fetchHistory = () => get<RecordSummary[]>('./api/history')
 export const fetchRecord = (ref: string) =>
   get<RunRecord>(`./api/records/${ref.split('/').map(encodeURIComponent).join('/')}`)

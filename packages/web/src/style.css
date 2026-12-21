@@ -58,7 +58,7 @@ body {
 }
 main {
   padding: 1.5rem;
-  max-width: 1280px;
+  max-width: 1400px;
   margin: 0 auto;
 }
 h1 {
@@ -416,7 +416,7 @@ input:not([type="radio"]) {
 /* Code beside text */
 .split {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1.15fr 1fr;
   gap: 2rem;
 }
 /* Grid items default to min-width: auto, so wide code would push the column off screen. */
@@ -425,12 +425,71 @@ input:not([type="radio"]) {
   min-width: 0;
 }
 .code {
+  display: flex;
+  flex-direction: column;
+  max-height: min(74vh, 44rem);
   margin: 0;
   align-self: start;
   background: var(--code-bg);
   border: 1px solid var(--border);
   border-radius: 10px;
+  overflow: hidden;
+}
+/* Only the code scrolls: the file name stays in sight. */
+.code-scroll {
+  position: relative;
+  min-height: 0;
   overflow: auto;
+}
+.code-scroll:focus-visible {
+  outline-offset: -2px;
+}
+.code-tabs {
+  display: flex;
+  flex: none;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+  scrollbar-width: none;
+}
+.code-tabs button {
+  flex: none;
+  padding: 0.5rem 0.9rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font:
+    0.8rem ui-monospace,
+    monospace;
+}
+.code-tabs button:hover {
+  color: var(--fg);
+}
+.code-tabs button.on {
+  color: var(--brand);
+  border-bottom-color: var(--brand);
+}
+.code figcaption {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.code-file {
+  overflow-wrap: anywhere;
+}
+.code-file + * {
+  flex: none;
+}
+.code-range {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand);
+  font: inherit;
+}
+.code-range:hover {
+  text-decoration: underline;
 }
 .code figcaption,
 .snippet figcaption {
@@ -592,6 +651,10 @@ input:not([type="radio"]) {
   border-radius: 999px;
   background: var(--brand-soft);
   color: var(--brand);
+}
+.tag.plain {
+  background: var(--track);
+  color: var(--muted);
 }
 .question {
   overflow-wrap: anywhere;
@@ -953,6 +1016,31 @@ input:not([type="radio"]) {
   line-height: 1.6;
   white-space: pre-wrap;
 }
+.section {
+  margin-top: 1.2rem;
+}
+.section h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+  color: var(--brand);
+}
+.section p {
+  white-space: pre-wrap;
+}
+.section ul {
+  margin: 0.3rem 0;
+  padding-left: 1.2rem;
+}
+.step h2 .tag {
+  font-size: 0.8rem;
+  font-weight: 400;
+  vertical-align: middle;
+}
+/* The code stays beside a long explanation. */
+.step .code {
+  position: sticky;
+  top: 1rem;
+}
 .terms {
   margin: 1.2rem 0 0;
   font-size: 0.92rem;
@@ -1072,6 +1160,12 @@ input:not([type="radio"]) {
   .split {
     grid-template-columns: minmax(0, 1fr);
     gap: 1.2rem;
+  }
+  .code {
+    max-height: 55vh;
+  }
+  .step .code {
+    position: static;
   }
   .scales {
     gap: 1rem;

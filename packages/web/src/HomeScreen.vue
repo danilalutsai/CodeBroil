@@ -4,6 +4,7 @@ import {
   Audience,
   COUNTS,
   DEFAULT_COUNT,
+  MAX_COUNT,
   type Mode,
   type PageState,
   type ScopeOptions,
@@ -22,7 +23,7 @@ const emit = defineEmits<{ start: [choice: StartChoice] }>()
 const mode = ref<Mode>()
 const audience = ref<Audience>()
 const scope = ref('')
-const count = ref<number>(DEFAULT_COUNT)
+const count = ref<number | 'all'>(DEFAULT_COUNT)
 const options = ref<ScopeOptions>()
 
 // The agent may preselect after the page has loaded; never override the user's own pick.
@@ -109,7 +110,18 @@ function start() {
             <input v-model="count" type="radio" name="count" :value="n" />
             {{ n }}
           </label>
+          <label class="pill" :class="{ on: count === 'all' }">
+            <input v-model="count" type="radio" name="count" value="all" />
+            Every file
+          </label>
         </div>
+        <p class="muted small">
+          {{
+            count === 'all'
+              ? `The big picture, then every file of this part. Up to ${MAX_COUNT}, so it takes the longest to write.`
+              : 'The big picture first, then the most important files, then details.'
+          }}
+        </p>
       </fieldset>
 
       <button type="submit" class="primary big" :disabled="!ready || busy">Start</button>

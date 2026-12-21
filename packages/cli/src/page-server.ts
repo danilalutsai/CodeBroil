@@ -47,6 +47,8 @@ export interface PageHost {
   /** The state the page may see. */
   state(): PageState
   scopes(): ScopeOptions
+  /** A whole file the current run cites, or undefined when it cannot be shown. */
+  file(path: string): Promise<string[] | undefined>
   start(choice: StartChoice): Promise<void>
   /** Start a run built on the one just finished, while the agent waits. */
   next(mode: Mode): Promise<void>
@@ -59,6 +61,10 @@ export function createPageApp(host: PageHost, webDir: string | undefined): Hono 
   app.get('/api/mode', (c) => c.json({ mode: 'live' }))
   app.get('/api/state', (c) => c.json(host.state()))
   app.get('/api/scopes', (c) => c.json(host.scopes()))
+  app.get('/api/file', async (c) => {
+    const lines = await host.file(c.req.query('path') ?? '')
+    return lines ? c.json({ lines }) : c.json({ error: 'Not available' }, 404)
+  })
 
   function action<T>(path: string, schema: z.ZodType<T>, run: (body: T) => unknown) {
     app.post(path, async (c) => {

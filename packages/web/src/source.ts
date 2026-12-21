@@ -5,8 +5,8 @@ import {
   type PageState,
   type StartChoice,
 } from '@codebroil/shared'
-import { onMounted, onUnmounted, type Ref, ref } from 'vue'
-import { fetchState, postAnswer, postEnd, postExit, postNext, postStart } from './api'
+import { type InjectionKey, onMounted, onUnmounted, type Ref, ref } from 'vue'
+import { fetchFile, fetchState, postAnswer, postEnd, postExit, postNext, postStart } from './api'
 
 /** Where the screens get their state and send user actions: the live server or the website's demo. */
 export interface Source {
@@ -14,12 +14,17 @@ export interface Source {
   busy: Ref<boolean>
   error: Ref<string>
   answer(input: AnswerInput): Promise<void>
+  /** All lines of a cited file; undefined when only the excerpt can be shown. */
+  file(path: string): Promise<string[] | undefined>
   end(): Promise<void>
   /** Back to the main page, at any time. */
   exit(): Promise<void>
   /** Start the run built on this one. */
   next(mode: Mode): Promise<void>
 }
+
+/** Reads whole files for the code windows. Not provided in the history: the file may have changed. */
+export const READ_FILE: InjectionKey<Source['file']> = Symbol('read file')
 
 export interface LiveSource extends Source {
   start(choice: StartChoice): Promise<void>
@@ -76,6 +81,7 @@ export function useLiveSource(): LiveSource {
     busy,
     error,
     start: (choice) => run(() => postStart(choice)),
+    file: (path) => fetchFile(path).catch(() => undefined),
     answer: (input) => run(() => postAnswer(input)),
     end: () => run(postEnd),
     exit: () => run(postExit),

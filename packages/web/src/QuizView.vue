@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { KINDS } from '@codebroil/shared'
 import { computed, nextTick, ref, watch } from 'vue'
 import CodeView from './CodeView.vue'
 import { vRise } from './motion'
@@ -68,10 +69,11 @@ async function forward() {
     </div>
 
     <div v-else class="split">
-      <CodeView :key="question.id" v-rise:left :excerpt="question.excerpt" />
+      <CodeView :key="question.id" v-rise:left :excerpt="question.excerpt" :more="question.more" />
       <div>
         <p class="crumb">
-          {{ number }} / {{ state.run?.count }} <span class="tag">{{ question.topic }}</span>
+          {{ number }} / {{ state.run?.count }} <span v-if="question.kind" class="tag">{{ KINDS[question.kind] }}</span>
+          <span class="tag plain">{{ question.topic }}</span>
         </p>
         <QuestionCard :key="question.id" v-model="choice" :question="question" />
 

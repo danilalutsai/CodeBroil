@@ -58,7 +58,7 @@ const answered = computed(() => props.state.questions.filter((q) => q.answer))
         <span class="points-chip" :data-outcome="outcomeOf(q)">{{ formatPoints(pointsOf(q)) }}</span>
       </summary>
       <div class="split">
-        <CodeView :excerpt="q.excerpt" />
+        <CodeView :excerpt="q.excerpt" :more="q.more" />
         <QuestionCard :question="q" />
       </div>
     </details>

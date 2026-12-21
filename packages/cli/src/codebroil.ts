@@ -6,6 +6,8 @@ import {
   type Citation,
   type Excerpt,
   hideAnswers,
+  type Kind,
+  MAX_COUNT,
   type Mode,
   missed,
   type PageState,
@@ -23,12 +25,12 @@ import {
 } from '@codebroil/shared'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
-import { LIMITS, rulesFor } from './audiences.js'
-import { CitationError, readExcerpt } from './excerpt.js'
+import { LIMITS, maxDetails, rulesFor } from './audiences.js'
+import { CitationError, readExcerpt, readWhole } from './excerpt.js'
 import { createPageApp, type RunningPage, startPageServer } from './page-server.js'
 import { resolveScope, scopeOptions } from './scope.js'
 import { Session, SessionError } from './session.js'
-import { DEFAULT_MAX_TOKENS, inScope } from './size.js'
+import { codeFiles, DEFAULT_MAX_TOKENS, inScope } from './size.js'
 import { codebroilHome, findRecords, gitSnapshot, projectKey, RecordFile } from './store.js'
 
 /** The package version; a test keeps it equal to package.json. */
@@ -130,7 +132,14 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
     }
   }
 
-  const session = new Session(newRecorder, (run) => rulesFor(run.audience, run.mode, run.count), {
+  /** The code files of the current run, as they were when it started. */
+  let files: { file: string; lines: number }[] = []
+  const rules = (run: Run) => {
+    files = codeFiles(options.root, run.scope.paths)
+    return rulesFor(run, files)
+  }
+
+  const session = new Session(newRecorder, rules, {
     interviewMs: options.nextMs ?? 3 * 60_000,
     learnMs: options.nextMs ?? 30 * 60_000,
   })
@@ -147,7 +156,13 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
     const at = ({ file, highlight }: Excerpt) => ({ file, ...highlight })
     const basedOn: BasedOn[] =
       mode === 'interview'
-        ? state.steps.map((s) => ({ title: s.title, text: s.explanation, ...at(s.excerpt) }))
+        ? state.steps.map((s) => ({
+            title: s.title,
+            text: [s.explanation, ...(s.sections ?? []).map((x) => `${x.heading}: ${x.text}`)].join(
+              '\n',
+            ),
+            ...at(s.excerpt),
+          }))
         : missed(state).map((q) => ({
             title: q.topic,
             text: `${q.text} ${q.options[q.correct ?? 0]}`,
@@ -180,11 +195,22 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
             ...(current && { recordId: current.record.id }),
           }),
           scopes: () => scopeOptions(options.root, maxTokens),
+          async file(path) {
+            // Only what the run cites: the page is no file browser.
+            if (!citedFiles().has(path)) return undefined
+            return readWhole(options.root, path).catch(() => undefined)
+          },
           async start(choice: StartChoice) {
             if (session.getState().status !== 'home') throw new SessionError('Already started')
-            const { mode, audience, count } = choice
+            const { mode, audience } = choice
             const scope = await resolveScope(options.root, choice.scope, maxTokens)
-            session.start({ mode, audience, count, scope })
+            const every = choice.count === 'all'
+            // One for the whole, one per file; a single file still deserves a few.
+            const count =
+              choice.count === 'all'
+                ? Math.min(MAX_COUNT, Math.max(5, codeFiles(options.root, scope.paths).length + 1))
+                : choice.count
+            session.start({ mode, audience, count, ...(every && { every }), scope })
           },
           async next(mode: Mode) {
             if (!current || session.getState().next !== 'live') {
@@ -200,11 +226,55 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
     return page.url
   }
 
+  const excerptsOf = (x: { excerpt: Excerpt; more?: Excerpt[] }) => [x.excerpt, ...(x.more ?? [])]
+  function citedFiles(): Set<string> {
+    const { questions, steps } = session.getState()
+    return new Set([...questions, ...steps].flatMap(excerptsOf).map((e) => e.file))
+  }
+
+  /** Keeps a run about the whole: enough overview and file, and with "every file" all of them. */
+  function checkBreadth(run: Run, batch: { kind?: Kind; excerpt: Excerpt; more?: Excerpt[] }[]) {
+    if (run.basedOn) return
+    const { questions, steps } = session.getState()
+    const sent = run.mode === 'interview' ? questions : steps
+    if (!sent.length && batch[0]?.kind === 'detail') {
+      throw new SessionError('Start with the whole: the first one must be kind overview or file')
+    }
+    const max = maxDetails(run.count, files.length)
+    const details = [...sent, ...batch].filter((x) => x.kind === 'detail').length
+    if (details > max) {
+      throw new SessionError(
+        `Too many of kind detail: at most ${max} of ${run.count}. Make the others about whole files or how files work together`,
+      )
+    }
+    if (!run.every || batch.length < session.remaining()) return
+    const missing = uncovered(batch.flatMap(excerptsOf))
+    const room = batch.reduce((n, x) => n + 8 - (x.more?.length ?? 0), 0)
+    if (missing.length && missing.length <= room) {
+      throw new SessionError(
+        `This is the last batch, but these files are not covered: ${missing.join(', ')}. Cover them here, in citation or alsoSee`,
+      )
+    }
+  }
+  function uncovered(extra: Excerpt[] = []): string[] {
+    const cited = citedFiles()
+    for (const e of extra) cited.add(e.file)
+    return files.map((f) => f.file).filter((f) => !cited.has(f))
+  }
+
+  async function citeAll(where: string, scope: Scope, citation: Citation, alsoSee: Citation[]) {
+    const excerpt = await cite(where, scope, citation)
+    const more: Excerpt[] = []
+    for (const c of alsoSee) more.push(await cite(where, scope, c))
+    return { excerpt, ...(more.length && { more }) }
+  }
+
   async function cite(where: string, scope: Scope, citation: Citation): Promise<Excerpt> {
-    const lines = citation.endLine - citation.startLine + 1
+    const { startLine = 1, endLine = 1 } = citation
+    const lines = endLine - startLine + 1
     if (lines > LIMITS.citedLines) {
       throw new CitationError(
-        `${where} cites ${lines} lines; at most ${LIMITS.citedLines}: pick the ones that matter`,
+        `${where} cites ${lines} lines; at most ${LIMITS.citedLines}: pick the ones that matter, or leave out the lines for the whole file`,
       )
     }
     const excerpt = await readExcerpt(options.root, citation)
@@ -217,8 +287,11 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
   /** What to do after a batch. */
   function afterBatch(what: string): string {
     const left = session.remaining()
+    const missing = session.getState().run?.every ? uncovered() : []
     return left
-      ? `Shown. ${left} more ${what} to send: keep going.`
+      ? `Shown. ${left} more ${what} to send: keep going.${
+          missing.length ? ` Not covered yet: ${missing.slice(0, 60).join(', ')}.` : ''
+        }`
       : 'All sent. Now call wait_for_user until it returns closed.'
   }
 
@@ -256,7 +329,7 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
     'add_questions',
     {
       description:
-        'Interview: add 1-10 quiz questions. Give the correct option and three wrong ones; the server shuffles them and grades the answers. Call it until all are sent.',
+        'Interview: add 1-10 quiz questions, about the whole part, whole files, or some lines. Give the correct option and three wrong ones; the server shuffles them and grades the answers. Call it until all are sent.',
       inputSchema: AddQuestionsInput.shape,
     },
     guarded(async ({ questions }) => {
@@ -285,12 +358,14 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
           id: randomUUID(),
           topic: q.topic,
           text: q.question,
-          excerpt: await cite(where, run.scope, q.citation),
+          kind: q.kind,
+          ...(await citeAll(where, run.scope, q.citation, q.alsoSee)),
           options: shuffled,
           correct: shuffled.indexOf(q.correct),
           explanation: q.explanation,
         })
       }
+      checkBreadth(run, out)
       session.addQuestions(out)
       return text(afterBatch('questions'))
     }),
@@ -300,7 +375,7 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
     'add_steps',
     {
       description:
-        'Learn: add 1-10 explanations, each about a few cited lines. Call it until all are sent.',
+        'Learn: add 1-10 explanations, of the whole part, of whole files, or of some lines. Call it until all are sent.',
       inputSchema: AddStepsInput.shape,
     },
     guarded(async ({ steps }) => {
@@ -309,6 +384,9 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
       for (const [i, s] of steps.entries()) {
         const where = `Step ${i + 1} of this batch`
         checkWords(`${where}: the explanation`, s.explanation, LIMITS.stepExplanation)
+        for (const x of s.sections) {
+          checkWords(`${where}: section "${x.heading}"`, x.text, LIMITS.stepSection)
+        }
         for (const k of s.keyTerms) {
           checkWords(`${where}: key term "${k.term}"`, k.meaning, LIMITS.keyTermMeaning)
         }
@@ -316,10 +394,13 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
           id: randomUUID(),
           title: s.title,
           explanation: s.explanation,
-          excerpt: await cite(where, run.scope, s.citation),
+          ...(s.sections.length && { sections: s.sections }),
+          kind: s.kind,
+          ...(await citeAll(where, run.scope, s.citation, s.alsoSee)),
           keyTerms: s.keyTerms,
         })
       }
+      checkBreadth(run, out)
       session.addSteps(out)
       return text(afterBatch('steps'))
     }),

@@ -5,6 +5,10 @@ import type { Citation, Excerpt } from '@codebroil/shared'
 
 /** Lines shown around the cited ones, so the user sees where they sit. */
 const CONTEXT_LINES = 3
+/** Lines a record keeps of a file cited as a whole. */
+const WHOLE_FILE_LINES = 40
+/** Bigger files are only shown as excerpts. */
+const MAX_SHOWN_BYTES = 512 * 1024
 
 export class CitationError extends Error {}
 
@@ -79,30 +83,50 @@ export function leadFor(file: string, all: string[], firstLine: number): string[
   return from < 0 ? tag : [...tag, ...before.slice(from)]
 }
 
+function splitLines(text: string): string[] {
+  const all = text.split(/\r?\n/)
+  if (all.at(-1) === '') all.pop()
+  return all
+}
+
+/** All lines of a file for the page, or undefined when it is too big to show whole. */
+export async function readWhole(root: string, file: string): Promise<string[] | undefined> {
+  const path = resolve(root, await allowedFile(root, file))
+  if ((await stat(path)).size > MAX_SHOWN_BYTES) return undefined
+  return splitLines(await readFile(path, 'utf8'))
+}
+
 /**
  * Read the cited lines (plus a little context) from a file inside the Project.
  * Throws CitationError with an agent-readable message when the citation is wrong.
  */
 export async function readExcerpt(root: string, citation: Citation): Promise<Excerpt> {
   const rel = await allowedFile(root, citation.file)
-  const text = await readFile(resolve(root, rel), 'utf8')
-
-  const all = text.split(/\r?\n/)
-  if (all.at(-1) === '') all.pop()
-  if (citation.endLine > all.length) {
+  const all = splitLines(await readFile(resolve(root, rel), 'utf8'))
+  const { startLine, endLine } = citation
+  if (startLine === undefined || endLine === undefined) {
+    return {
+      file: rel,
+      firstLine: 1,
+      lines: all.slice(0, WHOLE_FILE_LINES),
+      totalLines: all.length,
+    }
+  }
+  if (endLine > all.length) {
     throw new CitationError(
-      `${citation.file} has ${all.length} lines, but the citation ends at line ${citation.endLine}`,
+      `${citation.file} has ${all.length} lines, but the citation ends at line ${endLine}`,
     )
   }
 
-  const first = Math.max(1, citation.startLine - CONTEXT_LINES)
-  const last = Math.min(all.length, citation.endLine + CONTEXT_LINES)
+  const first = Math.max(1, startLine - CONTEXT_LINES)
+  const last = Math.min(all.length, endLine + CONTEXT_LINES)
   const lead = leadFor(rel, all, first)
   return {
     file: rel,
     firstLine: first,
     lines: all.slice(first - 1, last),
     ...(lead.length && { lead }),
-    highlight: { startLine: citation.startLine, endLine: citation.endLine },
+    highlight: { startLine, endLine },
+    totalLines: all.length,
   }
 }
