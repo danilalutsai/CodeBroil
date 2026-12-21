@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import CodeView from './CodeView.vue'
 import { vRise } from './motion'
 import QuestionCard from './QuestionCard.vue'
@@ -39,15 +39,25 @@ async function answer(picked?: number) {
   })
 }
 
+const root = ref<HTMLElement>()
+
+/**
+ * The next screen takes this one's place. The view stays where it is, unless the top of the
+ * run (Exit and the scales) is scrolled out above: then it goes back there, and no further,
+ * since on the website the run sits below the intro.
+ */
 function forward() {
+  const run = root.value?.parentElement
   reviewing.value = undefined
   if (last.value) emit('result')
-  else window.scrollTo({ top: 0 })
+  if (!run || (root.value?.getBoundingClientRect().top ?? 0) >= 0) return
+  const top = run.getBoundingClientRect().top + window.scrollY
+  nextTick(() => window.scrollTo({ top, behavior: 'smooth' }))
 }
 </script>
 
 <template>
-  <section class="quiz">
+  <section ref="root" class="quiz">
     <ScoreScale :state="state" />
 
     <div v-if="!question" class="empty">
