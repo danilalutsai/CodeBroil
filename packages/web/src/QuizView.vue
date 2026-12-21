@@ -46,13 +46,14 @@ const root = ref<HTMLElement>()
  * run (Exit and the scales) is scrolled out above: then it goes back there, and no further,
  * since on the website the run sits below the intro.
  */
-function forward() {
+async function forward() {
   const run = root.value?.parentElement
   reviewing.value = undefined
   if (last.value) emit('result')
   if (!run || (root.value?.getBoundingClientRect().top ?? 0) >= 0) return
   const top = run.getBoundingClientRect().top + window.scrollY
-  nextTick(() => window.scrollTo({ top, behavior: 'smooth' }))
+  await nextTick()
+  window.scrollTo({ top, behavior: 'smooth' })
 }
 </script>
 
