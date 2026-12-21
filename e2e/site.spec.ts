@@ -34,7 +34,11 @@ test('the demo quiz can be played, with points and an explanation for every answ
   await demo.getByRole('button', { name: 'Answer' }).click()
   await expect(demo.getByText('Right', { exact: true })).toBeVisible()
   await expect(demo.getByRole('meter')).toContainText('1 / 5 pts')
+  // Next keeps the reader in the demo instead of jumping to the top of the website
   await demo.getByRole('button', { name: 'Next' }).click()
+  await expect(demo.locator('.crumb')).toContainText('2 / 5')
+  await expect(demo.locator('.crumb')).toBeInViewport()
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(300)
   await demo.getByRole('radio', { name: /The process has exited/ }).click()
   await demo.getByRole('button', { name: 'Answer' }).click()
   await expect(demo.getByText('Wrong', { exact: true })).toBeVisible()
