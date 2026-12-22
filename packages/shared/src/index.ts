@@ -21,7 +21,7 @@ export interface Excerpt {
   lines: string[]
   /** Earlier lines the highlighter needs to know where it is, e.g. `<script>`. Not shown. */
   lead?: string[]
-  /** The cited lines. Missing in records from before 1.2 that cited a whole file. */
+  /** The cited lines. Missing in records from before 1.1 that cited a whole file. */
   highlight?: { startLine: number; endLine: number }
   /** How many lines the file had. */
   totalLines?: number
