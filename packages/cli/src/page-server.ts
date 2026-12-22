@@ -30,6 +30,7 @@ const TYPES: Record<string, string> = {
 /** The built page itself, with SPA fallback to index.html. */
 function serveWeb(app: Hono, webDir: string | undefined) {
   app.get('*', async (c) => {
+    if (c.req.path.startsWith('/api/')) return c.json({ error: 'No such route' }, 404)
     if (!webDir) return c.text('The page is not built', 404)
     const path = normalize(c.req.path).replace(/^(\.\.[/\\])+/, '')
     for (const candidate of [join(webDir, path), join(webDir, 'index.html')]) {

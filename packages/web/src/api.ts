@@ -8,9 +8,15 @@ import type {
   StartChoice,
 } from '@codebroil/shared'
 
+/** The page is newer than the server that serves it: the agent still runs the old one. */
+export const OUTDATED =
+  'CodeBroil was updated, but your agent still runs the old version. Restart CodeBroil in your agent (in Claude Code: /mcp, then codebroil, then Reconnect), then say “Use CodeBroil.” again.'
+
 async function get<T>(path: string): Promise<T> {
   const res = await fetch(path)
   if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`)
+  // An older server answers routes it does not know with the page itself.
+  if (!res.headers.get('content-type')?.includes('json')) throw new Error(OUTDATED)
   return res.json()
 }
 

@@ -86,4 +86,11 @@ describe('waiting on the page', () => {
     const record = (await h.page.get(`api/records/${list[0]?.ref}`)) as RunRecord
     expect(record.id).toBe(list[0]?.id)
   })
+
+  it('answers an unknown API route with JSON, never with the page', async () => {
+    await h.agent.call('start_session')
+    const res = await fetch(new URL('api/nothing', h.opened[0]))
+    expect(res.status).toBe(404)
+    expect(res.headers.get('content-type')).toContain('json')
+  })
 })
