@@ -40,7 +40,9 @@ const over = computed(
     <HomeScreen
       v-if="source.start"
       again
-      :preselect="state.run && { ...state.run, scope: state.run.scope.paths.join(', ') }"
+      :preselect="
+        state.run && { audience: state.run.audience, scope: state.run.scope.paths.join(', ') }
+      "
       :busy="busy"
       @start="source.start"
     />

@@ -151,12 +151,16 @@ test('Learn, then a quiz on it, with the real server, page and a scripted agent'
 
     // The result is also where the next run starts, with the last choices already picked
     await expect(page.getByRole('heading', { name: 'Go again' })).toBeVisible()
-    await expect(page.getByRole('button', { name: /^Interview/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
-    await expect(page.locator('.picked')).toContainText('src')
+    // As on the main screen: the focus first, then the mode; the part and level are kept
+    await expect(page.getByRole('button', { name: /^Interview/ })).toHaveCount(0)
     await page.getByRole('button', { name: /^Syntax/ }).click()
+    await page.getByRole('button', { name: /^Interview/ }).click()
+    await expect(page.locator('.picked')).toContainText('src')
+    // Change opens the tree, and the page's polling leaves it open
+    await page.getByRole('button', { name: 'Change' }).click()
+    await page.waitForTimeout(2500)
+    await expect(page.getByRole('list', { name: 'Folders and files' })).toBeVisible()
+    await page.getByRole('button', { name: 'OK' }).click()
     await page.getByRole('button', { name: 'Start' }).click()
     expect(await agent.waitFor('started')).toMatchObject({ focus: 'syntax', mode: 'interview' })
 

@@ -36,13 +36,16 @@ const count = ref<number>(DEFAULT_COUNT)
 const options = ref<ScopeOptions>()
 
 // The agent may preselect after the page has loaded; never override the user's own pick.
+// Applied once: the state is polled, and a later copy must not undo "Change".
+let scopeApplied = false
 watch(
   () => props.preselect,
   (pre) => {
     focus.value ??= pre?.focus
     mode.value ??= pre?.mode
     audience.value ??= pre?.audience
-    if (!placed.value && pre?.scope) {
+    if (!scopeApplied && pre?.scope) {
+      scopeApplied = true
       picked.value = pre.scope
         .split(',')
         .map((p) => p.trim())
