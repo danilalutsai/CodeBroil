@@ -53,3 +53,19 @@ export const fetchFile = async (path: string, record?: string) =>
 export const fetchHistory = () => get<RecordSummary[]>('./api/history')
 export const fetchRecord = (ref: string) =>
   get<RunRecord>(`./api/records/${ref.split('/').map(encodeURIComponent).join('/')}`)
+
+/** Where the History gets past runs from. */
+export interface HistoryStore {
+  list(): Promise<RecordSummary[]>
+  record(ref: string): Promise<RunRecord>
+  /** A whole file the record cites, when it can still be read. */
+  file(path: string, ref: string): Promise<string[] | undefined>
+  /** Made-up runs, as on the website: nothing can be built on them. */
+  sample?: boolean
+}
+
+export const LIVE_HISTORY: HistoryStore = {
+  list: fetchHistory,
+  record: fetchRecord,
+  file: fetchFile,
+}

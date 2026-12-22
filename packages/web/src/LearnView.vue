@@ -127,7 +127,7 @@ watch([() => steps.value.length, writing], () => nextTick(onScroll))
         </div>
 
         <p v-if="writing" class="empty-inline muted"><span class="pulse" /> Writing more…</p>
-        <div v-else v-rise.scroll class="cta finish">
+        <div v-else-if="source || recordId || state?.recordId" v-rise.scroll class="cta finish">
           <h2>{{ declined ? 'Done.' : 'Quiz yourself on this?' }}</h2>
           <div v-if="!declined" class="actions">
             <NextRun

@@ -1172,6 +1172,16 @@ input:not([type="radio"], [type="checkbox"]) {
 }
 
 /* History */
+.sample-note {
+  display: inline-block;
+  margin: 0.4rem 0 0.6rem;
+  padding: 0.3rem 0.8rem;
+  border-radius: 999px;
+  border: 1px dashed var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 0.85rem;
+}
 .back {
   margin-bottom: 1rem;
 }

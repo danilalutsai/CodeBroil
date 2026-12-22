@@ -9,7 +9,7 @@ import {
   stateFromEvents,
 } from '@codebroil/shared'
 import { computed, onMounted, provide, ref, shallowRef } from 'vue'
-import { fetchFile, fetchHistory, fetchRecord } from './api'
+import { type HistoryStore, LIVE_HISTORY } from './api'
 import ExitButton from './ExitButton.vue'
 import { vRise } from './motion'
 import QuizView from './QuizView.vue'
@@ -18,8 +18,13 @@ import ResultView from './ResultView.vue'
 import { canRetake, useRetake } from './retake'
 import { READ_FILE, type Source } from './source'
 
-/** Past runs: read a lesson again, or retake a quiz. `closable`: inside the main page. */
-defineProps<{ closable?: boolean }>()
+/**
+ * Past runs: read a lesson again, or retake a quiz. `closable`: inside the main page.
+ * `store`: where the runs come from; the local server unless given (the website gives samples).
+ */
+const props = withDefaults(defineProps<{ closable?: boolean; store?: HistoryStore }>(), {
+  store: () => LIVE_HISTORY,
+})
 defineEmits<{ close: [] }>()
 
 const records = ref<RecordSummary[]>()
@@ -30,7 +35,7 @@ const selectedRef = ref('')
 const files = new Map<string, Promise<string[] | undefined>>()
 provide(READ_FILE, (path) => {
   const key = `${selectedRef.value}\n${path}`
-  const known = files.get(key) ?? fetchFile(path, selectedRef.value).catch(() => undefined)
+  const known = files.get(key) ?? props.store.file(path, selectedRef.value).catch(() => undefined)
   files.set(key, known)
   return known
 })
@@ -55,7 +60,7 @@ const when = (iso: string) =>
 
 async function open(ref: string) {
   try {
-    selected.value = await fetchRecord(ref)
+    selected.value = await props.store.record(ref)
     selectedRef.value = ref
     window.scrollTo(0, 0)
   } catch (e) {
@@ -82,7 +87,7 @@ const over = computed(() => {
 
 onMounted(async () => {
   try {
-    records.value = await fetchHistory()
+    records.value = await props.store.list()
   } catch (e) {
     error.value = (e as Error).message
   }
@@ -110,7 +115,7 @@ onMounted(async () => {
         Retake this quiz
       </button>
     </p>
-    <RecordView :record="selected" />
+    <RecordView :record="selected" :sample="store.sample" />
   </template>
 
   <section v-else v-rise class="history">
@@ -118,6 +123,7 @@ onMounted(async () => {
       ← Back
     </button>
     <h1>History</h1>
+    <slot />
     <p class="muted">Read a lesson again, or retake a quiz to check you still know it.</p>
     <p v-if="records && !records.length" class="muted">
       Nothing yet. Every quiz and lesson shows up here, finished or not.

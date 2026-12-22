@@ -54,7 +54,7 @@ const answered = computed(() => props.state.questions.filter((q) => q.answer))
     </header>
     <ScoreScale :state="state" />
 
-    <div v-if="before === undefined && missed(state).length" class="cta">
+    <div v-if="before === undefined && (source || recordId || state.recordId) && missed(state).length" class="cta">
       <NextRun
         mode="learn"
         label="Learn what I missed"

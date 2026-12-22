@@ -66,3 +66,31 @@ test('the scroll scale follows the reading', async ({ page }) => {
   await page.getByRole('button', { name: 'Exit' }).click()
   await expect(page.getByRole('region', { name: 'Demo' })).toHaveCount(0)
 })
+
+test('the History shows sample runs: a lesson to read again and a quiz to retake', async ({
+  page,
+}) => {
+  await page.goto(site.url)
+  await page.getByRole('button', { name: 'History' }).click()
+  await expect(page.getByText('A sample.')).toBeVisible()
+  const rows = page.locator('.history-row')
+  await expect(rows).toHaveCount(4)
+  await expect(rows.first()).toContainText('Architecture · Mid-level dev · packages/cli')
+  await expect(rows.first()).toContainText('2.25 / 5 pts')
+
+  await rows.nth(1).click()
+  await expect(page.getByRole('heading', { name: 'Learn', exact: true })).toBeVisible()
+  await expect(page.getByText('Quiz yourself on this?')).toHaveCount(0)
+  await page.getByRole('button', { name: '← All' }).click()
+
+  await rows.first().click()
+  await expect(page.getByRole('button', { name: 'Learn what I missed' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Retake this quiz' }).click()
+  await page.getByRole('button', { name: 'Skip' }).click()
+  await expect(page.getByRole('button', { name: 'Next' })).toBeVisible()
+  await page.getByRole('button', { name: '← Exit' }).click()
+  await page.getByRole('button', { name: 'Leave' }).click()
+  await page.getByRole('button', { name: '← All' }).click()
+  await page.getByRole('button', { name: '← Back' }).click()
+  await expect(page.getByText('Pick both to try the demo.')).toBeVisible()
+})
