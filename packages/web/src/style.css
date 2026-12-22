@@ -508,11 +508,14 @@ input:not([type="radio"], [type="checkbox"]) {
   border-radius: 10px;
   overflow: hidden;
 }
-/* Only the code scrolls: the file name stays in sight. */
+/* Only the code scrolls: the file name stays in sight. A scrollbar always shows, so the
+   rest of the file is clearly there. */
 .code-scroll {
   position: relative;
   min-height: 0;
   overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
 }
 .code-scroll:focus-visible {
   outline-offset: -2px;

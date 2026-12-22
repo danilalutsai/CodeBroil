@@ -247,9 +247,9 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
           },
           record: (ref) => readRecord(home, ref),
           scopes: () => scopeOptions(options.root, maxTokens),
-          async file(path) {
-            // Only what the run cites: the page is no file browser.
-            if (!citedFiles().has(path)) return undefined
+          async file(path, ref) {
+            // Only what the run cites, or a past run of this Project: the page is no file browser.
+            if (!citedFiles(ref).has(path)) return undefined
             return readWhole(options.root, path).catch(() => undefined)
           },
           async start(choice: StartChoice) {
@@ -274,8 +274,15 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
   }
 
   const excerptsOf = (x: { excerpt: Excerpt; more?: Excerpt[] }) => [x.excerpt, ...(x.more ?? [])]
-  function citedFiles(): Set<string> {
-    const { questions, steps } = session.getState()
+  /** Files the current run cites, or with `ref` a past run of this same Project. */
+  function citedFiles(ref?: string): Set<string> {
+    let state = session.getState()
+    if (ref) {
+      const record = readRecord(home, ref)
+      if (!record || record.project !== projectKey(options.root)) return new Set()
+      state = stateFromEvents(record.events)
+    }
+    const { questions, steps } = state
     return new Set([...questions, ...steps].flatMap(excerptsOf).map((e) => e.file))
   }
 

@@ -42,8 +42,13 @@ export const postEnd = () => post('./api/end', {})
 export const postExit = () => post('./api/home', {})
 export const postNext = (mode: Mode) => post('./api/next', { mode })
 
-export const fetchFile = async (path: string) =>
-  (await get<{ lines: string[] }>(`./api/file?path=${encodeURIComponent(path)}`)).lines
+/** A whole file the current run cites, or with `record` (a ref) one a past run cites. */
+export const fetchFile = async (path: string, record?: string) =>
+  (
+    await get<{ lines: string[] }>(
+      `./api/file?path=${encodeURIComponent(path)}${record ? `&record=${encodeURIComponent(record)}` : ''}`,
+    )
+  ).lines
 
 export const fetchHistory = () => get<RecordSummary[]>('./api/history')
 export const fetchRecord = (ref: string) =>

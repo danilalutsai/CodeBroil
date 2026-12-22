@@ -93,4 +93,15 @@ describe('waiting on the page', () => {
     expect(res.status).toBe(404)
     expect(res.headers.get('content-type')).toContain('json')
   })
+
+  it('reads whole files for a past run of this Project, and only the files it cites', async () => {
+    await h.begin({ scope: 'src' })
+    await h.agent.call('add_questions', { questions: [question(1)] })
+    const [past] = (await h.page.get('api/history')) as { ref: string }[]
+    const ref = encodeURIComponent(past?.ref ?? '')
+    expect((await h.page.get(`api/file?path=src/a.ts&record=${ref}`)).lines).toHaveLength(40)
+    expect(await h.page.get(`api/file?path=src/b.ts&record=${ref}`)).toEqual({
+      error: 'Not available',
+    })
+  })
 })

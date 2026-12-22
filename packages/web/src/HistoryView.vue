@@ -8,15 +8,15 @@ import {
   scoreOf,
   stateFromEvents,
 } from '@codebroil/shared'
-import { computed, onMounted, ref, shallowRef } from 'vue'
-import { fetchHistory, fetchRecord } from './api'
+import { computed, onMounted, provide, ref, shallowRef } from 'vue'
+import { fetchFile, fetchHistory, fetchRecord } from './api'
 import ExitButton from './ExitButton.vue'
 import { vRise } from './motion'
 import QuizView from './QuizView.vue'
 import RecordView from './RecordView.vue'
 import ResultView from './ResultView.vue'
 import { canRetake, useRetake } from './retake'
-import type { Source } from './source'
+import { READ_FILE, type Source } from './source'
 
 /** Past runs: read a lesson again, or retake a quiz. `closable`: inside the main page. */
 defineProps<{ closable?: boolean }>()
@@ -24,6 +24,16 @@ defineEmits<{ close: [] }>()
 
 const records = ref<RecordSummary[]>()
 const selected = shallowRef<RunRecord>()
+const selectedRef = ref('')
+
+// Whole files, read now, for runs of the Project the agent works in; the excerpt for the rest.
+const files = new Map<string, Promise<string[] | undefined>>()
+provide(READ_FILE, (path) => {
+  const key = `${selectedRef.value}\n${path}`
+  const known = files.get(key) ?? fetchFile(path, selectedRef.value).catch(() => undefined)
+  files.set(key, known)
+  return known
+})
 const error = ref('')
 
 const STATUS = {
@@ -46,6 +56,7 @@ const when = (iso: string) =>
 async function open(ref: string) {
   try {
     selected.value = await fetchRecord(ref)
+    selectedRef.value = ref
     window.scrollTo(0, 0)
   } catch (e) {
     error.value = (e as Error).message
