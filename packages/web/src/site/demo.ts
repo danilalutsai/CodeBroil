@@ -1,4 +1,5 @@
 import {
+  type Audience,
   applyEvent,
   type Excerpt,
   type Focus,
@@ -7,6 +8,9 @@ import {
   type NewRecordEvent,
   type PageState,
   type RecordEvent,
+  type RunRecord,
+  SCHEMA_VERSION,
+  summaryOf,
 } from '@codebroil/shared'
 import { ref } from 'vue'
 import codebroil from '../../../cli/src/codebroil.ts?raw'
@@ -14,6 +18,7 @@ import excerpt from '../../../cli/src/excerpt.ts?raw'
 import pageServer from '../../../cli/src/page-server.ts?raw'
 import session from '../../../cli/src/session.ts?raw'
 import store from '../../../cli/src/store.ts?raw'
+import type { HistoryStore } from '../api'
 import type { Source } from '../source'
 
 // The demo is about CodeBroil's own server, from its real source, so it cannot go stale.
@@ -458,5 +463,123 @@ export function useDemo(
     end: async () => record({ type: 'ended', reason: 'ended_early' }),
     exit: async () => on.exit(),
     next: async (to) => on.next(to),
+  }
+}
+
+/** Samples for the website's History: what a few runs look like, made from the demo's own content. */
+export function demoHistory(): HistoryStore {
+  const project = 'github.com/you/your-app'
+  const scope = { label: 'packages/cli', paths: ['packages/cli'] }
+  const hoursAgo = (h: number, plusSeconds = 0) =>
+    new Date(Date.now() - h * 3_600_000 + plusSeconds * 1000).toISOString()
+  type Answer = 'right' | 'wrong' | 'skip' | 'hint-right' | 'hint-wrong'
+
+  function interview(
+    id: string,
+    h: number,
+    focus: Focus,
+    audience: Audience,
+    answers: Answer[],
+  ): RunRecord {
+    const questions = focus === 'architecture' ? architectureQuestions() : syntaxQuestions()
+    const events: RecordEvent[] = [
+      {
+        at: hoursAgo(h),
+        type: 'started',
+        focus,
+        mode: 'interview',
+        audience,
+        count: questions.length,
+        scope,
+      },
+      { at: hoursAgo(h, 40), type: 'questions', questions },
+    ]
+    answers.forEach((a, i) => {
+      const q = questions[i]
+      if (!q || q.correct === undefined) return
+      if (a.startsWith('hint'))
+        events.push({ at: hoursAgo(h, 60 + i * 30), type: 'hinted', questionId: q.id })
+      const choice =
+        a === 'skip'
+          ? undefined
+          : a.endsWith('right')
+            ? q.correct
+            : (q.correct + 1) % q.options.length
+      events.push({
+        at: hoursAgo(h, 70 + i * 30),
+        type: 'answered',
+        questionId: q.id,
+        ...(choice !== undefined && { choice }),
+      })
+    })
+    const done = answers.length === questions.length
+    events.push({ at: hoursAgo(h, 300), type: 'ended', reason: done ? 'completed' : 'ended_early' })
+    return record(id, h, events, done ? 'completed' : 'ended_early')
+  }
+
+  function learn(id: string, h: number, focus: Focus, audience: Audience): RunRecord {
+    const steps = allSteps().filter((s) => (s.kind === 'detail') === (focus === 'syntax'))
+    return record(
+      id,
+      h,
+      [
+        {
+          at: hoursAgo(h),
+          type: 'started',
+          focus,
+          mode: 'learn',
+          audience,
+          count: steps.length,
+          scope,
+        },
+        { at: hoursAgo(h, 50), type: 'steps', steps },
+        { at: hoursAgo(h, 600), type: 'ended', reason: 'completed' },
+      ],
+      'completed',
+    )
+  }
+
+  function record(
+    id: string,
+    h: number,
+    events: RecordEvent[],
+    status: RunRecord['status'],
+  ): RunRecord {
+    return {
+      schemaVersion: SCHEMA_VERSION,
+      id,
+      status,
+      project,
+      commit: null,
+      dirty: false,
+      createdAt: hoursAgo(h),
+      events,
+    }
+  }
+
+  const records: Record<string, RunRecord> = Object.fromEntries(
+    [
+      interview('sample-1', 2, 'architecture', 'mid_level_dev', [
+        'right',
+        'right',
+        'hint-wrong',
+        'right',
+        'skip',
+      ]),
+      learn('sample-2', 26, 'architecture', 'junior_dev'),
+      interview('sample-3', 50, 'syntax', 'senior_dev', ['right', 'wrong', 'hint-right']),
+      learn('sample-4', 120, 'syntax', 'mid_level_dev'),
+    ].map((r) => [`samples/${r.id}.json`, r]),
+  )
+
+  return {
+    list: async () => Object.entries(records).flatMap(([ref, r]) => summaryOf(ref, r) ?? []),
+    record: async (ref) => {
+      const found = records[ref]
+      if (!found) throw new Error('No such record')
+      return found
+    },
+    file: async (path) => FILES[path],
+    sample: true,
   }
 }

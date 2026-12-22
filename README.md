@@ -60,7 +60,9 @@ Then say: _"Use CodeBroil."_
 2. Your agent reads only that part and writes the quiz or the explanations.
 3. The page grades every click at once and shows why.
 
-The level changes the words and the depth, not the amount of text. Results are saved in `~/.codebroil`, never in your repo, with excerpts of the code only. See them with:
+While your agent reads, the page shows about how long it takes, from your earlier runs and the size of the part.
+
+The level changes the words and the depth, not the amount of text. Every run is saved in `~/.codebroil`, finished or not, never in your repo, with excerpts of the code only. Press **History** at the top of the page to read a lesson again or retake a quiz. Or open the history on its own with:
 
 ```sh
 npx codebroil open

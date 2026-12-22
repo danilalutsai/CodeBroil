@@ -2,14 +2,22 @@
 import { choicesOf, FOCUSES, type Focus, MODES, type Mode } from '@codebroil/shared'
 import { nextTick, ref, watch } from 'vue'
 import ChoiceButtons from '../ChoiceButtons.vue'
+import HistoryView from '../HistoryView.vue'
 import HomeInfo from '../HomeInfo.vue'
 import HomeIntro from '../HomeIntro.vue'
-import ThemeSwitcher from '../ThemeSwitcher.vue'
+import TopBar from '../TopBar.vue'
 import DemoPlayer from './DemoPlayer.vue'
+import { demoHistory } from './demo'
 
 const focus = ref<Focus>()
 const mode = ref<Mode>()
 const demo = ref<HTMLElement>()
+const history = ref(false)
+const samples = demoHistory()
+function openHistory() {
+  history.value = true
+  window.scrollTo(0, 0)
+}
 watch(mode, async () => {
   await nextTick()
   if (demo.value) demo.value.scrollIntoView({ behavior: 'smooth' })
@@ -19,7 +27,15 @@ watch(mode, async () => {
 
 <template>
   <main class="site">
-    <ThemeSwitcher />
+    <TopBar :brand="history">
+      <button v-if="!history" type="button" class="quiet" @click="openHistory">History</button>
+    </TopBar>
+    <HistoryView v-if="history" closable :store="samples" @close="history = false">
+      <p class="sample-note">
+        A sample. On your computer, this lists your own quizzes and lessons.
+      </p>
+    </HistoryView>
+    <template v-else>
     <div class="home">
       <HomeIntro />
       <p class="choose">What do you want to know?</p>
@@ -42,5 +58,6 @@ watch(mode, async () => {
     </section>
 
     <HomeInfo />
+    </template>
   </main>
 </template>

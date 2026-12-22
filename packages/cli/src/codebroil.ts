@@ -31,7 +31,17 @@ import { createPageApp, type RunningPage, startPageServer } from './page-server.
 import { resolveScope, scopeOptions } from './scope.js'
 import { Session, SessionError } from './session.js'
 import { codeFiles, DEFAULT_MAX_TOKENS, inScope } from './size.js'
-import { codebroilHome, findRecords, gitSnapshot, projectKey, RecordFile } from './store.js'
+import {
+  codebroilHome,
+  findRecords,
+  gitSnapshot,
+  listRecords,
+  markAbandoned,
+  projectKey,
+  RecordFile,
+  readRecord,
+} from './store.js'
+import { expectedWait } from './wait.js'
 
 /** The package version; a test keeps it equal to package.json. */
 export const VERSION = '1.1.0'
@@ -134,9 +144,40 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
 
   /** The code files of the current run, as they were when it started. */
   let files: { file: string; lines: number }[] = []
+  /** Files read for a run about to start, so starting reads them once. */
+  let readFor: { paths: string; files: typeof files } | undefined
+  function filesOf(paths: string[]) {
+    const key = paths.join('\n')
+    if (readFor?.paths !== key) readFor = { paths: key, files: codeFiles(options.root, paths) }
+    return readFor.files
+  }
+  const withLines = (run: Run): Run => ({
+    ...run,
+    lines: filesOf(run.scope.paths).reduce((n, f) => n + f.lines, 0),
+  })
   const rules = (run: Run) => {
-    files = codeFiles(options.root, run.scope.paths)
+    files = filesOf(run.scope.paths)
+    readFor = undefined
     return rulesFor(run, files)
+  }
+
+  /** About how long the first Question or Step takes, worked out once per run. */
+  let wait: { id: string; since: string; expectMs: number } | undefined
+  function waiting(state: PageState): PageState['waiting'] {
+    if (!current || !state.run || state.status !== 'active') return undefined
+    if (state.questions.length || state.steps.length) return undefined
+    if (wait?.id !== current.record.id) {
+      const started = current.record.events.find((e) => e.type === 'started')
+      const past = findRecords(home)
+        .map((f) => f.record)
+        .filter((r) => r.id !== current?.record.id)
+      wait = {
+        id: current.record.id,
+        since: started?.at ?? new Date().toISOString(),
+        expectMs: expectedWait(state.run, past),
+      }
+    }
+    return { since: wait.since, expectMs: wait.expectMs }
   }
 
   const session = new Session(newRecorder, rules, {
@@ -174,7 +215,7 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
       state.run.scope.paths.join(','),
       maxTokens,
     )
-    return {
+    return withLines({
       focus: state.run.focus ?? 'architecture',
       mode,
       audience: state.run.audience,
@@ -182,7 +223,7 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
       scope,
       from: { id: record.id, mode: state.run.mode, createdAt: record.createdAt },
       basedOn,
-    }
+    })
   }
 
   async function ensurePage(): Promise<string> {
@@ -191,14 +232,24 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
       createPageApp(
         {
           session,
-          state: (): PageState => ({
-            ...hideAnswers(session.getState()),
-            ...(current && { recordId: current.record.id }),
-          }),
+          state: (): PageState => {
+            const state = session.getState()
+            const waits = waiting(state)
+            return {
+              ...hideAnswers(state),
+              ...(current && { recordId: current.record.id }),
+              ...(waits && { waiting: waits }),
+            }
+          },
+          history: () => {
+            markAbandoned(home)
+            return listRecords(home)
+          },
+          record: (ref) => readRecord(home, ref),
           scopes: () => scopeOptions(options.root, maxTokens),
-          async file(path) {
-            // Only what the run cites: the page is no file browser.
-            if (!citedFiles().has(path)) return undefined
+          async file(path, ref) {
+            // Only what the run cites, or a past run of this Project: the page is no file browser.
+            if (!citedFiles(ref).has(path)) return undefined
             return readWhole(options.root, path).catch(() => undefined)
           },
           async start(choice: StartChoice) {
@@ -206,7 +257,7 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
             if (session.getState().status === 'active') throw new SessionError('Already started')
             const { focus, mode, audience } = choice
             const scope = await resolveScope(options.root, choice.scope, maxTokens)
-            session.start({ focus, mode, audience, count: choice.count, scope })
+            session.start(withLines({ focus, mode, audience, count: choice.count, scope }))
           },
           async next(mode: Mode) {
             if (!current || session.getState().next !== 'live') {
@@ -223,8 +274,15 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
   }
 
   const excerptsOf = (x: { excerpt: Excerpt; more?: Excerpt[] }) => [x.excerpt, ...(x.more ?? [])]
-  function citedFiles(): Set<string> {
-    const { questions, steps } = session.getState()
+  /** Files the current run cites, or with `ref` a past run of this same Project. */
+  function citedFiles(ref?: string): Set<string> {
+    let state = session.getState()
+    if (ref) {
+      const record = readRecord(home, ref)
+      if (!record || record.project !== projectKey(options.root)) return new Set()
+      state = stateFromEvents(record.events)
+    }
+    const { questions, steps } = state
     return new Set([...questions, ...steps].flatMap(excerptsOf).map((e) => e.file))
   }
 

@@ -63,6 +63,8 @@ export interface Run {
   /** Records from before 1.1 may have asked for every file of the Scope. */
   every?: boolean
   scope: Scope
+  /** Lines of code in the Scope when the run started, for the waiting estimate. Missing before 1.2. */
+  lines?: number
   from?: RunLink
   basedOn?: BasedOn[]
 }
@@ -130,6 +132,8 @@ export interface PageState {
   next?: 'live' | 'copy'
   /** The user pressed Start, but no agent has picked it up and none is waiting. */
   unheard?: boolean
+  /** Before the first Question or Step: since when the user waits, and about how long it takes. */
+  waiting?: { since: string; expectMs: number }
 }
 
 export const HOME: PageState = { status: 'home', questions: [], steps: [] }

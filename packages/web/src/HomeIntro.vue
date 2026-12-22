@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import AppName from './AppName.vue'
 import { heroIn } from './motion'
 
 const root = ref<HTMLElement>()
@@ -8,6 +9,7 @@ onMounted(() => root.value && heroIn(root.value))
 
 <template>
   <header ref="root" class="intro">
+    <p class="intro-brand"><AppName big /></p>
     <h1 aria-label="Know your own code.">
       <span class="word" aria-hidden="true">Know</span>
       <span class="word" aria-hidden="true">your</span>

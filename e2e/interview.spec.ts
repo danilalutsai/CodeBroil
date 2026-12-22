@@ -79,6 +79,10 @@ test('Learn, then a quiz on it, with the real server, page and a scripted agent'
     await page.goto(/http:\/\/\S+\//.exec(opened)?.[0] ?? '')
     await expect(page.getByText('Which part?')).toHaveCount(0)
     await expect(page.getByRole('button', { name: /^Learn/ })).toHaveCount(0)
+    // History, from the main screen, and back
+    await page.getByRole('button', { name: 'History' }).click()
+    await expect(page.getByRole('heading', { name: 'History' })).toBeVisible()
+    await page.getByRole('button', { name: '← Back' }).click()
     await page.getByRole('button', { name: /^Architecture/ }).click()
     await page.getByRole('button', { name: /^Learn/ }).click()
     // The part: a tree that opens and closes folders, and picks with checkboxes
@@ -98,6 +102,10 @@ test('Learn, then a quiz on it, with the real server, page and a scripted agent'
     await page.getByText('5', { exact: true }).click()
     await page.getByRole('button', { name: 'Start' }).click()
     expect(await agent.waitFor('started')).toMatchObject({ mode: 'learn', scope: { label: 'src' } })
+    // While the agent reads: about how long, and the name at the top
+    await expect(page.getByText(/About \d+ s left/)).toBeVisible()
+    await expect(page.getByRole('img', { name: 'CodeBroil' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'History' })).toHaveCount(0)
 
     // Learn, with the steps arriving in two batches
     const step = (n: number) => ({

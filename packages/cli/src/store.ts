@@ -2,13 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
-import {
-  type RecordSummary,
-  type RunRecord,
-  SCHEMA_VERSION,
-  scoreOf,
-  stateFromEvents,
-} from '@codebroil/shared'
+import { type RecordSummary, type RunRecord, SCHEMA_VERSION, summaryOf } from '@codebroil/shared'
 
 /** Where records live: never inside the Project (ADR 0003). */
 export function codebroilHome(): string {
@@ -150,23 +144,7 @@ export function markAbandoned(home: string): number {
 
 export function listRecords(home: string): RecordSummary[] {
   return findRecords(home)
-    .flatMap(({ ref, record }) => {
-      const state = stateFromEvents(record.events)
-      if (!state.run) return []
-      const score = scoreOf(state)
-      return [
-        {
-          ref,
-          id: record.id,
-          project: record.project,
-          createdAt: record.createdAt,
-          status: record.status,
-          run: state.run,
-          reached: state.run.mode === 'learn' ? state.steps.length : score.answered,
-          points: score.points,
-        },
-      ]
-    })
+    .flatMap(({ ref, record }) => summaryOf(ref, record) ?? [])
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 }
 

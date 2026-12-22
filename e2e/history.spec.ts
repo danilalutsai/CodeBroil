@@ -55,3 +55,30 @@ test('the theme switcher changes the look and is remembered', async ({ page }) =
     cleanup()
   }
 })
+
+test('a past quiz can be retaken in the page, against the points of the first time', async ({
+  page,
+}) => {
+  const { home, cleanup } = homeWith([sampleInterview()])
+  const { url, proc } = await openHistory(home)
+  try {
+    await page.goto(url)
+    await page.getByRole('button', { name: /Interview/ }).click()
+    await page.getByRole('button', { name: 'Retake this quiz' }).click()
+    for (let n = 1; n <= 3; n++) {
+      await expect(page.getByText(`Question number ${n}?`)).toBeVisible()
+      // Options come in a new order: pick the right one by its text.
+      await page.getByRole('radio', { name: 'It fails' }).click()
+      await page.getByRole('button', { name: 'Answer', exact: true }).click()
+      await page.getByRole('button', { name: n === 3 ? 'See result' : 'Next' }).click()
+    }
+    await expect(page.getByRole('heading', { name: 'Interview-ready' })).toBeVisible()
+    await expect(page.getByText('Last time: 0.5 / 3')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Learn what I missed' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Back to History' }).click()
+    await expect(page.getByRole('button', { name: 'Retake this quiz' })).toBeVisible()
+  } finally {
+    proc.kill()
+    cleanup()
+  }
+})

@@ -34,12 +34,17 @@ watch(
     shown.value = picked()
   },
 )
-/** File names are enough, unless two share one. */
-const label = (file: string) => {
+/** File names are enough, unless two share one; the same file twice also says which lines. */
+const label = ({ file, highlight }: Excerpt) => {
   const name = file.split('/').pop() ?? file
-  return all.value.filter((e) => e.file.split('/').pop() === name).length > 1
-    ? file.split('/').slice(-2).join('/')
-    : name
+  const short =
+    all.value.filter((e) => e.file.split('/').pop() === name).length > 1
+      ? file.split('/').slice(-2).join('/')
+      : name
+  const twice = all.value.filter((e) => e.file === file).length > 1
+  if (!twice || !highlight) return short
+  const { startLine: a, endLine: b } = highlight
+  return `${short} · ${a === b ? a : `${a}–${b}`}`
 }
 
 // A long Learn page has many windows: each reads its file only when it comes near.
@@ -139,7 +144,7 @@ const range = computed(() => {
         :title="e.file"
         @click="tab = i"
       >
-        {{ label(e.file) }}
+        {{ label(e) }}
       </button>
     </div>
     <figcaption>

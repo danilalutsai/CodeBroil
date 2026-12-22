@@ -253,3 +253,80 @@ export function useCounter(value: () => number, from = value()): Ref<number> {
   onUnmounted(() => tween?.kill())
   return shown
 }
+
+/**
+ * Big buttons that answer the pointer: they lift and glow, a shine runs across them,
+ * and a press gives a little squash.
+ */
+export const vLift: Directive<HTMLElement> = {
+  mounted(el) {
+    if (!fine.matches) return
+    const label = el.querySelector('strong')
+    const up = () => {
+      if (still.matches) return
+      gsap.to(el, { y: -4, scale: 1.02, '--glow': 1, duration: 0.35, ease: 'power3.out' })
+      gsap.fromTo(
+        el,
+        { '--shine': '-60%' },
+        { '--shine': '160%', duration: 0.8, ease: 'power2.inOut' },
+      )
+      if (label)
+        gsap.fromTo(
+          label,
+          { y: 0 },
+          { y: -2, duration: 0.25, yoyo: true, repeat: 1, ease: 'power1.out' },
+        )
+    }
+    const down = () =>
+      gsap.to(el, { y: 0, scale: 1, '--glow': 0, duration: 0.5, ease: 'elastic.out(1, 0.6)' })
+    const press = () => {
+      if (still.matches) return
+      gsap.fromTo(el, { scale: 0.96 }, { scale: 1.02, duration: 0.45, ease: 'back.out(3)' })
+    }
+    el.addEventListener('pointerenter', up)
+    el.addEventListener('pointerleave', down)
+    el.addEventListener('pointerdown', press)
+  },
+  beforeUnmount(el) {
+    gsap.killTweensOf([el, ...Array.from(el.querySelectorAll('strong'))])
+  },
+}
+
+/** The name: letters drop in one by one, then heat keeps moving through "Broil". */
+export function wordmarkIn(root: HTMLElement, big: boolean) {
+  if (still.matches) return []
+  // The heat gradient repeats every 4.5em: moving by exactly that loops without a jump.
+  const made: { kill(): void }[] = [
+    gsap.fromTo(
+      root,
+      { '--heat': '0em' },
+      { '--heat': '-4.5em', duration: 5, ease: 'none', repeat: -1 },
+    ),
+  ]
+  if (big) {
+    made.push(
+      gsap.from(root.querySelectorAll('.wm-letter'), {
+        yPercent: -60,
+        autoAlpha: 0,
+        rotation: () => gsap.utils.random(-12, 12),
+        duration: 0.6,
+        stagger: 0.04,
+        ease: 'back.out(2.2)',
+        clearProps: CLEAR,
+      }),
+    )
+  }
+  return made
+}
+
+/** A little wave through the letters, when the pointer touches the name. */
+export function wordmarkWave(root: HTMLElement) {
+  if (still.matches) return
+  const letters = root.querySelectorAll('.wm-letter')
+  if (gsap.isTweening(letters)) return
+  gsap.fromTo(
+    letters,
+    { y: 0 },
+    { y: '-0.12em', duration: 0.18, yoyo: true, repeat: 1, stagger: 0.035, ease: 'power1.out' },
+  )
+}

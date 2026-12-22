@@ -1,3 +1,4 @@
+@import "@fontsource-variable/unbounded/wght.css";
 /* Colours live in variables so every surface works in both looks.
    One main colour, ember: deep on light, bright on dark. Wrong is crimson so it never reads as ember. */
 :root,
@@ -22,6 +23,9 @@
   --wrong-soft: #fdecf1;
   --skipped: #857d77;
   --skipped-soft: #f1eeeb;
+  --heat-a: #c2410c;
+  --heat-b: #e8590c;
+  --heat-c: #b91c1c;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -44,6 +48,9 @@
   --wrong-soft: #32131d;
   --skipped: #968e88;
   --skipped-soft: #24201e;
+  --heat-a: #ff8a4c;
+  --heat-b: #ffc15e;
+  --heat-c: #ff5136;
 }
 
 :root {
@@ -277,6 +284,26 @@ input:not([type="radio"], [type="checkbox"]) {
   font-size: 1.35rem;
   color: var(--brand);
 }
+.mode {
+  position: relative;
+  overflow: hidden;
+  transition:
+    background 0.25s,
+    color 0.25s;
+  /* --glow and --shine are moved by the hover animation. */
+  box-shadow: 0 14px 30px -14px
+    color-mix(in srgb, var(--brand) calc(var(--glow, 0) * 100%), transparent);
+}
+.mode::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  left: var(--shine, -60%);
+  width: 40%;
+  background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.28), transparent);
+  transform: skewX(-18deg);
+  pointer-events: none;
+}
 .mode.on,
 .mode:hover {
   background: var(--brand);
@@ -364,10 +391,24 @@ input:not([type="radio"], [type="checkbox"]) {
   margin: 0;
   padding: 0;
 }
+/* Two by two, or four in a row where there is room. */
+.info section:has(> .cards) {
+  container-type: inline-size;
+}
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
+}
+@container (min-width: 900px) {
+  .cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@container (max-width: 420px) {
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .cards li {
   padding: 1rem;
@@ -375,6 +416,20 @@ input:not([type="radio"], [type="checkbox"]) {
   border-radius: 10px;
   background: var(--surface);
   font-size: 0.92rem;
+  transition:
+    border-color 0.25s,
+    background 0.25s,
+    box-shadow 0.25s;
+}
+/* The normal arrow, also over the text: the cards are to look at, not to select. */
+.cards li,
+.cards li * {
+  cursor: default;
+}
+.cards li:hover {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  box-shadow: 0 10px 24px -16px var(--brand);
 }
 .cards h3 {
   color: var(--brand);
@@ -421,9 +476,9 @@ input:not([type="radio"], [type="checkbox"]) {
 .guide .pills {
   margin-top: 0.8rem;
 }
-.more summary {
+.info .more h3 {
   margin-bottom: 0.8rem;
-  cursor: pointer;
+  font-size: 1.05rem;
   color: var(--brand);
 }
 .info footer {
@@ -458,11 +513,14 @@ input:not([type="radio"], [type="checkbox"]) {
   border-radius: 10px;
   overflow: hidden;
 }
-/* Only the code scrolls: the file name stays in sight. */
+/* Only the code scrolls: the file name stays in sight. A scrollbar always shows, so the
+   rest of the file is clearly there. */
 .code-scroll {
   position: relative;
   min-height: 0;
   overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
 }
 .code-scroll:focus-visible {
   outline-offset: -2px;
@@ -791,6 +849,29 @@ input:not([type="radio"], [type="checkbox"]) {
   background: var(--brand);
   animation: pulse 1.4s ease-in-out infinite;
 }
+.waiting {
+  max-width: 18rem;
+  margin: 0.8rem auto 0;
+}
+.waiting p {
+  margin: 0 0 0.4rem;
+}
+.waiting-track {
+  display: block;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--track);
+  overflow: hidden;
+}
+.waiting-fill {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: var(--brand);
+  transform-origin: left;
+  transform: scaleX(var(--ratio));
+  transition: transform 1s linear;
+}
 @keyframes pulse {
   50% {
     opacity: 0.25;
@@ -1091,6 +1172,16 @@ input:not([type="radio"], [type="checkbox"]) {
 }
 
 /* History */
+.sample-note {
+  display: inline-block;
+  margin: 0.4rem 0 0.6rem;
+  padding: 0.3rem 0.8rem;
+  border-radius: 999px;
+  border: 1px dashed var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 0.85rem;
+}
 .back {
   margin-bottom: 1rem;
 }
@@ -1159,12 +1250,75 @@ input:not([type="radio"], [type="checkbox"]) {
     monospace;
 }
 
+/* Top bar: the name in the middle, links and the theme on the right */
+.topbar {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: 1.9rem;
+  margin-bottom: 1rem;
+}
+.topbar-brand {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  font-size: 1.15rem;
+}
+.topbar-end {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.topbar-end .quiet {
+  padding: 0.2rem 0.4rem;
+  font-size: 0.85rem;
+}
+
+/* The name */
+.wordmark {
+  display: inline-block;
+  font-family: "Unbounded Variable", system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: default;
+}
+.wordmark.big {
+  font-size: clamp(2.6rem, 9vw, 4.4rem);
+  font-weight: 900;
+}
+.wm-letter {
+  display: inline-block;
+}
+.wm-broil .wm-letter {
+  background-image: linear-gradient(
+    90deg,
+    var(--heat-a),
+    var(--heat-b) 33%,
+    var(--heat-c) 66%,
+    var(--heat-a)
+  );
+  /* One tile is 4.5em wide whatever the letter's width: the motion loops on it. */
+  background-size: 4.5em 100%;
+  background-repeat: repeat-x;
+  /* --x: where the letter starts, so one gradient runs on through all of them. */
+  background-position: calc(var(--heat, 0em) - var(--x, 0em)) 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.intro-brand {
+  margin: 0 0 1.2rem;
+}
+
 /* Theme switcher */
 .theme-switcher {
   display: flex;
   justify-content: flex-end;
   gap: 0.25rem;
-  margin-bottom: 1rem;
 }
 .theme-switcher button {
   padding: 0.2rem 0.7rem;
@@ -1179,6 +1333,18 @@ input:not([type="radio"], [type="checkbox"]) {
   border-color: var(--brand);
 }
 
+@media (max-width: 600px) {
+  .topbar {
+    flex-wrap: wrap;
+  }
+  .topbar-brand {
+    position: static;
+    translate: none;
+    width: 100%;
+    margin-bottom: 0.8rem;
+    text-align: center;
+  }
+}
 @media (max-width: 800px) {
   .split {
     grid-template-columns: minmax(0, 1fr);

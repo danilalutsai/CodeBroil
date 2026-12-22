@@ -1,4 +1,10 @@
-import type { PageState, QuizQuestion } from './record.js'
+import {
+  type PageState,
+  type QuizQuestion,
+  type RecordSummary,
+  type RunRecord,
+  stateFromEvents,
+} from './record.js'
 
 export const POINTS = { right: 1, wrong: -0.5, skipped: 0 } as const
 /** Taken off whatever the answer gets, when the hint was shown. */
@@ -74,3 +80,20 @@ export const missed = (state: PageState): QuizQuestion[] => [
   ...state.questions.filter((q) => outcomeOf(q) === 'wrong'),
   ...state.questions.filter((q) => outcomeOf(q) === 'skipped'),
 ]
+
+/** How a record shows in the History list; undefined for a record with no run in it. */
+export function summaryOf(ref: string, record: RunRecord): RecordSummary | undefined {
+  const state = stateFromEvents(record.events)
+  if (!state.run) return undefined
+  const score = scoreOf(state)
+  return {
+    ref,
+    id: record.id,
+    project: record.project,
+    createdAt: record.createdAt,
+    status: record.status,
+    run: state.run,
+    reached: state.run.mode === 'learn' ? state.steps.length : score.answered,
+    points: score.points,
+  }
+}
