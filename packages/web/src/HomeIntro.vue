@@ -5,11 +5,15 @@ import { heroIn } from './motion'
 
 const root = ref<HTMLElement>()
 onMounted(() => root.value && heroIn(root.value))
+/** Already the main screen: the name takes you back to its top. */
+const top = () => window.scrollTo({ top: 0, behavior: 'smooth' })
 </script>
 
 <template>
   <header ref="root" class="intro">
-    <p class="intro-brand"><AppName big /></p>
+    <p class="intro-brand">
+      <a href="./" class="home-link" @click.prevent="top"><AppName big /></a>
+    </p>
     <h1 aria-label="Know your own code.">
       <span class="word" aria-hidden="true">Know</span>
       <span class="word" aria-hidden="true">your</span>

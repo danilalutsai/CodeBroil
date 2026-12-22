@@ -204,21 +204,36 @@ export function celebrate(head: HTMLElement, sparks: boolean) {
   }
 }
 
-/** Draws the line through the guide's numbers as the reader scrolls, lighting each number. */
+/**
+ * Draws the line through the guide's numbers as the reader scrolls, lighting each number.
+ * The line runs from the first number to the last one exactly, so it is full once the last is lit.
+ */
 export function guideLine(list: HTMLElement, line: HTMLElement) {
-  if (still.matches) return []
-  const made = [
+  const items = Array.from(list.querySelectorAll<HTMLElement>(':scope > li'))
+  const last = items.at(-1)
+  const fit = () => {
+    if (!last) return
+    line.style.bottom = 'auto'
+    line.style.height = `${last.offsetTop}px`
+  }
+  fit()
+  const resized = new ResizeObserver(fit)
+  resized.observe(list)
+  const made: { kill(): void }[] = [{ kill: () => resized.disconnect() }]
+  if (still.matches || !items[0] || !last) return made
+  made.push(
     ScrollTrigger.create({
-      trigger: list,
-      start: 'top 70%',
-      end: 'bottom 60%',
+      trigger: items[0],
+      start: 'top 65%',
+      endTrigger: last,
+      end: 'top 65%',
       scrub: 0.5,
       animation: gsap.fromTo(line, { scaleY: 0 }, { scaleY: 1, ease: 'none' }),
     }),
-    ...Array.from(list.querySelectorAll(':scope > li')).map((li) =>
+    ...items.map((li) =>
       ScrollTrigger.create({ trigger: li, start: 'top 65%', toggleClass: 'lit' }),
     ),
-  ]
+  )
   return made
 }
 
