@@ -16,12 +16,13 @@ const FILES: Record<string, string> = {
 }
 const citation = { file: 'src/grade.ts', startLine: 2, endLine: 2 }
 const question = (n: number) => ({
-  kind: 'file',
+  kind: 'overview',
   topic: 'Grading',
   question: `What does grade return, case ${n}?`,
   correct: `correct ${n}`,
   wrong: [`trap a${n}`, `trap b${n}`, `trap c${n}`],
   explanation: '50 is not greater than 50.',
+  hint: `Compare with 50, case ${n}.`,
   citation,
 })
 
@@ -77,6 +78,8 @@ test('Learn, then a quiz on it, with the real server, page and a scripted agent'
     const opened = await agent.call('start_session')
     await page.goto(/http:\/\/\S+\//.exec(opened)?.[0] ?? '')
     await expect(page.getByLabel('Which part?')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^Learn/ })).toHaveCount(0)
+    await page.getByRole('button', { name: /^Architecture/ }).click()
     await page.getByRole('button', { name: /^Learn/ }).click()
     await page.getByLabel('Which part?').fill('nope')
     await page.getByText('Mid-level dev', { exact: true }).click()
@@ -89,7 +92,7 @@ test('Learn, then a quiz on it, with the real server, page and a scripted agent'
 
     // Learn, with the steps arriving in two batches
     const step = (n: number) => ({
-      kind: 'file',
+      kind: 'overview',
       title: `Title ${n}`,
       explanation: `Explains ${n}.`,
       citation,
@@ -121,26 +124,37 @@ test('Learn, then a quiz on it, with the real server, page and a scripted agent'
     await page.getByRole('button', { name: 'Answer' }).click()
     await expect(page.getByText('50 is not greater than 50.')).toBeVisible()
     await expect(page.getByRole('meter')).toContainText('0.5 / 5 pts')
-    for (let i = 0; i < 3; i++) {
+    // A hint costs 0.25, whatever the answer
+    await page.getByRole('button', { name: 'Next' }).click()
+    await page.getByRole('button', { name: 'Hint −0.25' }).click()
+    await expect(page.getByRole('note')).toContainText('Compare with 50, case 3.')
+    await expect(page.getByRole('button', { name: 'Hint −0.25' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Skip' }).click()
+    await expect(page.getByRole('meter')).toContainText('0.25 / 5 pts')
+    for (let i = 0; i < 2; i++) {
       await page.getByRole('button', { name: 'Next' }).click()
       await page.getByRole('button', { name: 'Skip' }).click()
     }
     await page.getByRole('button', { name: 'See result' }).click()
     await expect(page.getByText('✕ 1 wrong (−0.5)')).toBeVisible()
-    expect(await agent.waitFor('completed')).toMatchObject({ points: 0.5, outOf: 5 })
-    await page.getByRole('button', { name: 'Back to main page' }).click()
-    await expect(page.getByRole('heading', { name: 'Know your own code.' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Website' })).toBeVisible()
+    await expect(page.getByText('1 hint (−0.25)')).toBeVisible()
+    expect(await agent.waitFor('completed')).toMatchObject({ points: 0.25, outOf: 5 })
+
+    // The result is also where the next run starts, with the last choices already picked
+    await expect(page.getByRole('heading', { name: 'Go again' })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Interview/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await expect(page.getByLabel('Which part?')).toHaveValue('src')
+    await page.getByRole('button', { name: /^Syntax/ }).click()
+    await page.getByRole('button', { name: 'Start' }).click()
+    expect(await agent.waitFor('started')).toMatchObject({ focus: 'syntax', mode: 'interview' })
 
     // Leaving half-way: asks once when answers were given
-    await page.getByRole('button', { name: /^Interview/ }).click()
-    await page.getByText('Mid-level dev', { exact: true }).click()
-    await page.getByText('5', { exact: true }).click()
-    await page.getByRole('button', { name: 'Start' }).click()
-    await agent.waitFor('started')
     const vue = { file: 'src/Page.vue', startLine: 6, endLine: 6 }
     await agent.call('add_questions', {
-      questions: [1, 2].map((n) => ({ ...question(n), citation: vue })),
+      questions: [1, 2].map((n) => ({ ...question(n), kind: 'detail', citation: vue })),
     })
     // A slice from the middle of a .vue file is coloured as TypeScript
     const colour = (text: string) =>
@@ -155,6 +169,7 @@ test('Learn, then a quiz on it, with the real server, page and a scripted agent'
     await page.getByRole('button', { name: 'Exit' }).click()
     await page.getByRole('button', { name: 'Leave' }).click()
     await expect(page.getByRole('heading', { name: 'Know your own code.' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Website' })).toBeVisible()
     await agent.waitFor('ended_early')
   } finally {
     await agent.close()

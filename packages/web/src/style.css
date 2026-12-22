@@ -239,7 +239,29 @@ input:not([type="radio"]) {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 1rem;
-  margin: 2rem 0;
+  margin: 0.6rem 0 1.6rem;
+}
+.choose {
+  margin: 2rem 0 0;
+  font-weight: 650;
+  text-align: center;
+}
+.choose + .modes {
+  margin-top: 0.6rem;
+}
+.again {
+  margin: 3rem 0 0;
+  text-align: center;
+}
+.hint-box {
+  margin: 1rem 0 0;
+  padding: 0.8rem 1rem;
+  border-radius: 10px;
+  border: 1px dashed var(--brand);
+  background: var(--brand-soft);
+}
+.hint-box strong {
+  color: var(--brand);
 }
 .mode {
   display: flex;
@@ -1188,4 +1210,7 @@ input:not([type="radio"]) {
     animation: none !important;
     transition: none !important;
   }
+}
+.result > h2 {
+  margin-top: 3rem;
 }

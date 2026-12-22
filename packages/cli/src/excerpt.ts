@@ -6,7 +6,6 @@ import type { Citation, Excerpt } from '@codebroil/shared'
 /** Lines shown around the cited ones, so the user sees where they sit. */
 const CONTEXT_LINES = 3
 /** Lines a record keeps of a file cited as a whole. */
-const WHOLE_FILE_LINES = 40
 /** Bigger files are only shown as excerpts. */
 const MAX_SHOWN_BYTES = 512 * 1024
 
@@ -104,14 +103,6 @@ export async function readExcerpt(root: string, citation: Citation): Promise<Exc
   const rel = await allowedFile(root, citation.file)
   const all = splitLines(await readFile(resolve(root, rel), 'utf8'))
   const { startLine, endLine } = citation
-  if (startLine === undefined || endLine === undefined) {
-    return {
-      file: rel,
-      firstLine: 1,
-      lines: all.slice(0, WHOLE_FILE_LINES),
-      totalLines: all.length,
-    }
-  }
   if (endLine > all.length) {
     throw new CitationError(
       `${citation.file} has ${all.length} lines, but the citation ends at line ${endLine}`,

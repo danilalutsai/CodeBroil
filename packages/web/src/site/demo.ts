@@ -1,6 +1,7 @@
 import {
   applyEvent,
   type Excerpt,
+  type Focus,
   HOME,
   type Mode,
   type NewRecordEvent,
@@ -27,11 +28,6 @@ const FILES: Record<string, string[]> = Object.fromEntries(
   }).map(([name, text]) => [DIR + name, text.trimEnd().split('\n')]),
 )
 
-function whole(name: string): Excerpt {
-  const lines = FILES[DIR + name] ?? []
-  return { file: DIR + name, firstLine: 1, lines: lines.slice(0, 40), totalLines: lines.length }
-}
-
 /** From the line that contains `from` to the next one that is exactly `to`. */
 function part(name: string, from: string, to: string): Excerpt {
   const all = FILES[DIR + name] ?? []
@@ -48,14 +44,40 @@ function part(name: string, from: string, to: string): Excerpt {
   }
 }
 
-const questions: PageState['questions'] = [
+/** The parts of the server the demo marks, found by their first and last line. */
+const at = {
+  sessionClass: () => part('session.ts', 'export class Session {', '  ) {}'),
+  wiring: () => part('codebroil.ts', '  const session = new Session(', '  })'),
+  routes: () =>
+    part(
+      'page-server.ts',
+      "  action('/api/start'",
+      "  action('/api/next', z.object({ mode: Mode }), ({ mode }) => host.next(mode))",
+    ),
+  recordFile: () => part('store.ts', 'export class RecordFile', '}'),
+  findRecords: () => part('store.ts', 'export function findRecords', '}'),
+  allowed: () => part('excerpt.ts', 'export async function allowedFile', '}'),
+  readExcerpt: () => part('excerpt.ts', 'export async function readExcerpt', '}'),
+  push: () => part('session.ts', '  private push', '  }'),
+  waitTool: () => part('codebroil.ts', "    'wait_for_user',", '  )'),
+  openPage: () => part('codebroil.ts', "    'open_page',", '  )'),
+  getState: () => part('session.ts', '  getState(): PageState', '  }'),
+  shuffle: () => part('codebroil.ts', 'function shuffle', '}'),
+  guarded: () => part('codebroil.ts', 'function guarded', '}'),
+  write: () => part('store.ts', '  write(record', '  }'),
+  wait: () => part('session.ts', '  async waitForEvent', '  }'),
+}
+
+type Question = PageState['questions'][number]
+
+const architectureQuestions = (): Question[] => [
   {
-    id: 'q1',
+    id: 'a1',
     kind: 'overview',
     topic: 'Server',
     text: 'The agent and the page never talk to each other directly. Where do they meet?',
-    excerpt: whole('session.ts'),
-    more: [whole('codebroil.ts'), whole('page-server.ts'), whole('store.ts')],
+    excerpt: at.sessionClass(),
+    more: [at.wiring(), at.routes(), at.recordFile()],
     options: [
       'In store.ts, through the record saved on disk',
       'In session.ts, the one run they both change',
@@ -63,16 +85,17 @@ const questions: PageState['questions'] = [
       'In codebroil.ts, which keeps polling the page',
     ],
     correct: 1,
+    hint: 'Look at what codebroil.ts creates once and what page-server.ts calls on every click.',
     explanation:
       'codebroil.ts gives the agent its tools and page-server.ts serves the page, but both change the same Session object. The trap is the record: it is written after every event, yet nobody reads it to talk.',
   },
   {
-    id: 'q2',
+    id: 'a2',
     kind: 'file',
     topic: 'Storage',
     text: 'What is store.ts responsible for?',
-    excerpt: whole('store.ts'),
-    more: [whole('session.ts')],
+    excerpt: at.recordFile(),
+    more: [at.findRecords()],
     options: [
       'Holding the current run while the user plays it',
       'Deciding which project files may be shown',
@@ -80,16 +103,17 @@ const questions: PageState['questions'] = [
       'Saving runs to disk and finding them again',
     ],
     correct: 3,
+    hint: 'Read the names of its exports: a class that writes, and a function that reads back.',
     explanation:
       'It names the project, writes one record per run and reads old ones for the history. The current run lives in session.ts, which hands store.ts its events to save.',
   },
   {
-    id: 'q3',
+    id: 'a3',
     kind: 'file',
     topic: 'Session',
     text: 'You delete the queue from session.ts. What stops working?',
-    excerpt: whole('session.ts'),
-    more: [whole('codebroil.ts')],
+    excerpt: at.push(),
+    more: [at.waitTool()],
     options: [
       'The agent no longer hears what the user did',
       'The page no longer shows new questions',
@@ -97,15 +121,106 @@ const questions: PageState['questions'] = [
       'The user can answer the same question twice',
     ],
     correct: 0,
+    hint: 'Follow push: who takes events out of the queue again, in the other tab?',
     explanation:
       'The queue holds events for the agent, such as started and completed, until it asks. The page reads the state and the record gets every event, and neither uses the queue.',
   },
   {
-    id: 'q4',
+    id: 'a4',
+    kind: 'file',
+    topic: 'Excerpts',
+    text: 'What does excerpt.ts leave to the other files?',
+    excerpt: at.readExcerpt(),
+    more: [at.allowed()],
+    options: [
+      'Checking that a cited file is in the chosen part',
+      'Refusing files that git ignores',
+      'Cutting the cited lines out of a file',
+      'Refusing files with secret-looking names',
+    ],
+    correct: 0,
+    hint: 'It knows the project root and the file, but is it ever told which part the user chose?',
+    explanation:
+      'readExcerpt and allowedFile get the root and a path, never the scope. codebroil.ts checks the scope after reading. The other three all happen inside excerpt.ts.',
+  },
+  {
+    id: 'a5',
+    kind: 'overview',
+    topic: 'Tools',
+    text: 'You want a new tool the agent can call. Which file gets the new code?',
+    excerpt: at.openPage(),
+    more: [at.routes(), at.sessionClass()],
+    options: [
+      'page-server.ts, next to the routes the page calls',
+      'codebroil.ts, with another server.registerTool',
+      'session.ts, as a new method of the Session class',
+      'store.ts, so the tool can be saved with the run',
+    ],
+    correct: 1,
+    hint: 'Every tool the agent has today is registered in one place. Look for its name.',
+    explanation:
+      'Agent tools are registered on the McpServer in codebroil.ts. page-server.ts holds routes for the page, not for the agent. A tool may call a new Session method, but that alone gives the agent nothing.',
+  },
+]
+
+const syntaxQuestions = (): Question[] => [
+  {
+    id: 'x1',
+    kind: 'detail',
+    topic: 'Spread',
+    text: 'over is false. What does ...(over && { next: … }) add to the returned object?',
+    excerpt: at.getState(),
+    options: [
+      'A next field set to false',
+      'A next field set to undefined',
+      'Nothing: spreading false adds no fields',
+      'It throws, because false cannot be spread',
+    ],
+    correct: 2,
+    hint: 'over && {…} is false here. What happens when you spread a value that is not an object?',
+    explanation:
+      'over && {…} gives false, and spreading false (or undefined) inside an object literal adds no properties. So next only exists when the run is over, without an if.',
+  },
+  {
+    id: 'x2',
+    kind: 'detail',
+    topic: 'Swap',
+    text: 'Why does the swap line in shuffle start with a semicolon?',
+    excerpt: at.shuffle(),
+    options: [
+      'It ends the for statement early',
+      'Without it, the line joins the line above',
+      'TypeScript needs it before every array',
+      'It marks the line as a destructuring assignment',
+    ],
+    correct: 1,
+    hint: 'The code has no semicolons. How would JavaScript read a line that starts with [ right after another line?',
+    explanation:
+      'Without semicolons, a line starting with [ continues the one before: randomInt(i + 1)[out[i], …]. The leading ; ends the previous statement, so the destructuring swap stands alone.',
+  },
+  {
+    id: 'x3',
+    kind: 'detail',
+    topic: 'Errors',
+    text: 'A handler throws a TypeError. What does guarded do with it?',
+    excerpt: at.guarded(),
+    options: [
+      'Returns it to the agent as an error message',
+      'Throws it again, so the tool call fails',
+      'Wraps it in a SessionError first',
+      'Logs it and returns an empty result',
+    ],
+    correct: 1,
+    hint: 'Only two kinds of error are turned into a message. What is the last line of the catch?',
+    explanation:
+      'Only CitationError and SessionError are expected: those become a message the agent can act on. Anything else, like a TypeError, is a bug and is thrown again.',
+  },
+  {
+    id: 'x4',
     kind: 'detail',
     topic: 'Secrets',
     text: 'A tracked config.ts has an API key pasted inside. Will it be shown?',
-    excerpt: part('excerpt.ts', 'export async function allowedFile', '}'),
+    excerpt: at.allowed(),
     options: [
       'No, the secret check catches it',
       'No, git ignores files like that',
@@ -113,15 +228,16 @@ const questions: PageState['questions'] = [
       'Yes, only the file name is checked',
     ],
     correct: 3,
+    hint: 'Look at what looksSecret is given: the content, or something else?',
     explanation:
       'looksSecret sees the path, never the content. Tracked files also pass the git check. So keys belong in files like .env, which are always refused.',
   },
   {
-    id: 'q5',
+    id: 'x5',
     kind: 'detail',
     topic: 'Saving',
     text: 'Why write to a .tmp file first, then rename it?',
-    excerpt: part('store.ts', '  write(record', '  }'),
+    excerpt: at.write(),
     options: [
       'It makes the write faster on slow disks',
       'It stops two servers from sharing a file',
@@ -129,12 +245,15 @@ const questions: PageState['questions'] = [
       'It keeps a backup of the previous record',
     ],
     correct: 2,
+    hint: 'Think about what is on disk if the process dies halfway through writeFileSync.',
     explanation:
       'Rename swaps the file in one move. The trap is the backup: the old version is gone once the rename succeeds.',
   },
 ]
 
-const steps: PageState['steps'] = [
+type Step = PageState['steps'][number]
+
+const allSteps = (): Step[] => [
   {
     id: 's1',
     kind: 'overview',
@@ -155,8 +274,8 @@ const steps: PageState['steps'] = [
         text: 'The agent cannot be trusted to keep score the same way each time, and it cannot push anything to a browser. So it only writes the content. Everything that must be exact happens here.',
       },
     ],
-    excerpt: whole('codebroil.ts'),
-    more: [whole('page-server.ts'), whole('session.ts'), whole('store.ts'), whole('excerpt.ts')],
+    excerpt: at.wiring(),
+    more: [at.routes(), at.sessionClass(), at.recordFile(), at.allowed()],
     keyTerms: [
       { term: 'MCP', meaning: 'the standard way for agents to call tools of other programs' },
     ],
@@ -185,8 +304,8 @@ const steps: PageState['steps'] = [
         text: 'The agent and the page would each keep their own version of the run, and one missed message would leave them out of step.',
       },
     ],
-    excerpt: whole('session.ts'),
-    more: [whole('page-server.ts')],
+    excerpt: at.sessionClass(),
+    more: [at.routes()],
     keyTerms: [
       { term: 'Event', meaning: 'a small note of one thing that happened, never changed later' },
     ],
@@ -211,8 +330,8 @@ const steps: PageState['steps'] = [
         text: 'codebroil.ts opens a new RecordFile for each run. page-server.ts uses the reading half for the history page.',
       },
     ],
-    excerpt: whole('store.ts'),
-    more: [whole('codebroil.ts')],
+    excerpt: at.recordFile(),
+    more: [at.findRecords(), at.wiring()],
     keyTerms: [{ term: 'Remote', meaning: 'the online copy a repo is linked to' }],
   },
   {
@@ -235,7 +354,8 @@ const steps: PageState['steps'] = [
         text: 'A careless agent could put your .env on the screen and into a saved record. Only names are checked, though: a key pasted into normal code still gets through.',
       },
     ],
-    excerpt: whole('excerpt.ts'),
+    excerpt: at.allowed(),
+    more: [at.readExcerpt()],
     keyTerms: [],
   },
   {
@@ -254,19 +374,66 @@ const steps: PageState['steps'] = [
         text: 'One long call would be simpler, but some agents stop it after a minute. Short calls work in all of them, with nothing to set up.',
       },
     ],
-    excerpt: part('session.ts', '  async waitForEvent', '  }'),
+    excerpt: at.wait(),
     keyTerms: [{ term: 'Polling', meaning: 'asking again and again until there is news' }],
+  },
+  {
+    id: 's6',
+    kind: 'detail',
+    title: 'Fields that only exist sometimes',
+    explanation:
+      'getState returns the run as the page sees it. Two fields, next and unheard, are added only when they mean something. The page can then check for the field itself, with no true, false or undefined to tell apart.',
+    sections: [
+      {
+        heading: 'Line by line',
+        text: '- ...this.state copies every field of the current state.\n- over && { next: … } is either false or a small object.\n- Spreading false adds nothing; spreading the object adds next.\n- The same trick adds unheard only while a Start waits for the agent.',
+      },
+      {
+        heading: 'Why this way',
+        text: 'One object literal, no if and no mutation. The state saved in the session never changes; only the copy sent to the page gets the extra fields.',
+      },
+    ],
+    excerpt: at.getState(),
+    keyTerms: [{ term: 'Spread', meaning: '... copies the fields of one object into another' }],
+  },
+  {
+    id: 's7',
+    kind: 'detail',
+    title: 'Shuffling the options fairly',
+    explanation:
+      'shuffle mixes the four options so the right one is not always first. It is the Fisher-Yates shuffle: every order is equally likely, which a sort with a random compare does not give.',
+    sections: [
+      {
+        heading: 'Line by line',
+        text: '- [...items] copies the array, so the caller keeps its own order.\n- The loop walks from the last place down to the second.\n- randomInt(i + 1) picks any place from 0 to i, with crypto randomness.\n- [a, b] = [b, a] swaps the two in one line.',
+      },
+      {
+        heading: 'The semicolon',
+        text: 'The project leaves semicolons out. A line starting with [ would be read as part of the line above, so it starts with ; instead.',
+      },
+    ],
+    excerpt: at.shuffle(),
+    keyTerms: [
+      { term: 'Destructuring', meaning: 'taking values out of an array or object into names' },
+    ],
   },
 ]
 
 /** The real screens on a small run about CodeBroil's own code, with no server and no agent. */
-export function useDemo(mode: Mode, on: { next: (mode: Mode) => void; exit: () => void }): Source {
+export function useDemo(
+  focus: Focus,
+  mode: Mode,
+  on: { next: (mode: Mode) => void; exit: () => void },
+): Source {
   const state = ref<PageState>(HOME)
   const record = (event: NewRecordEvent) => {
     state.value = applyEvent(state.value, { ...event, at: '' } as RecordEvent)
   }
+  const questions = focus === 'architecture' ? architectureQuestions() : syntaxQuestions()
+  const steps = allSteps().filter((s) => (s.kind === 'detail') === (focus === 'syntax'))
   record({
     type: 'started',
+    focus,
     mode,
     audience: 'mid_level_dev',
     count: mode === 'learn' ? steps.length : questions.length,
@@ -287,6 +454,7 @@ export function useDemo(mode: Mode, on: { next: (mode: Mode) => void; exit: () =
       if (state.value.questions.every((q) => q.answer))
         record({ type: 'ended', reason: 'completed' })
     },
+    hint: async (questionId) => record({ type: 'hinted', questionId }),
     end: async () => record({ type: 'ended', reason: 'ended_early' }),
     exit: async () => on.exit(),
     next: async (to) => on.next(to),

@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net'
 import { extname, join, normalize } from 'node:path'
 import {
   AnswerInput,
+  HintInput,
   Mode,
   type PageState,
   type ScopeOptions,
@@ -82,6 +83,7 @@ export function createPageApp(host: PageHost, webDir: string | undefined): Hono 
     })
   }
   action('/api/start', StartChoice, (choice) => host.start(choice))
+  action('/api/hint', HintInput, ({ questionId }) => host.session.hint(questionId))
   action('/api/answer', AnswerInput, (answer) => host.session.answer(answer))
   action('/api/end', z.object({}), () => host.session.endEarly())
   action('/api/home', z.object({}), () => host.session.exit())

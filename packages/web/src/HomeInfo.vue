@@ -56,7 +56,7 @@ onUnmounted(() => {
         <li>
           <h3>Choose</h3>
           <p class="muted">
-            Interview or Learn, which part of your code, your level, and how many questions or steps.
+            Architecture or Syntax, Interview or Learn, which part of your code, your level, and how many.
           </p>
         </li>
         <li v-if="installed">
@@ -66,7 +66,7 @@ onUnmounted(() => {
         <li>
           <h3>Answer or read</h3>
           <p class="muted">
-            Every answer is explained at once. Right +1, wrong −0.5, skipped 0.
+            Every answer is explained at once. Right +1, wrong −0.5, skipped 0, a hint −0.25.
           </p>
         </li>
         <li>

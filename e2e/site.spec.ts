@@ -28,6 +28,7 @@ test('the demo quiz can be played, with points and an explanation for every answ
   page,
 }) => {
   await page.goto(site.url)
+  await page.getByRole('button', { name: /^Architecture/ }).click()
   await page.getByRole('button', { name: /^Interview/ }).click()
   const demo = page.getByRole('region', { name: 'Demo' })
   await demo.getByRole('radio', { name: /the one run they both change/ }).click()
@@ -54,11 +55,12 @@ test('the demo quiz can be played, with points and an explanation for every answ
 
 test('the scroll scale follows the reading', async ({ page }) => {
   await page.goto(site.url)
+  await page.getByRole('button', { name: /^Architecture/ }).click()
   await page.getByRole('button', { name: /^Learn/ }).click()
   const rail = page.getByRole('navigation', { name: 'Reading progress' })
-  await rail.getByRole('button', { name: /Step 4/ }).click()
-  await expect(rail).toContainText('4/5')
-  await expect(rail.locator('[aria-current="step"]')).toHaveAccessibleName(/Step 4/)
+  await rail.getByRole('button', { name: /Step 3/ }).click()
+  await expect(rail).toContainText('3/4')
+  await expect(rail.locator('[aria-current="step"]')).toHaveAccessibleName(/Step 3/)
   await page.getByRole('button', { name: 'Yes, quiz me' }).click()
   await expect(page.getByRole('radiogroup', { name: 'Answers' })).toBeVisible()
   await page.getByRole('button', { name: 'Exit' }).click()

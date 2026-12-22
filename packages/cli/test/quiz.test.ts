@@ -37,6 +37,46 @@ describe('Interview quiz', () => {
     })
   })
 
+  it('shows a hint only when asked, for 0.25 points off whatever the answer gets', async () => {
+    await h.begin()
+    await add(...times(5, question))
+    const hint = async () => {
+      const open = (await h.page.state()).questions.find((q) => !q.answer)
+      return h.page.post('api/hint', { questionId: open?.id })
+    }
+    expect((await h.page.state()).questions[0]).not.toHaveProperty('hint')
+    expect((await hint()).body.questions[0]).toMatchObject({
+      hint: 'Look at line 1.',
+      hinted: true,
+    })
+    await hint() // a second look is free
+    await h.page.answer('right')
+    expect((await score()).points).toBe(0.75)
+    await hint()
+    await h.page.answer('wrong')
+    expect((await score()).points).toBe(0)
+    await hint()
+    await h.page.answer('skip')
+    expect(await score()).toMatchObject({ points: -0.25, hinted: 3 })
+    expect(h.record().events.filter((e) => e.type === 'hinted')).toHaveLength(3)
+  })
+
+  it('refuses a hint that gives the answer away', async () => {
+    await h.begin()
+    const res = await add(question(1, { hint: 'It is right 1, obviously.' }))
+    expect(res.text).toContain('gives the answer away')
+  })
+
+  it('starts the next run straight from the result', async () => {
+    await h.begin()
+    await add(...times(5, question))
+    for (let i = 0; i < 5; i++) await h.page.answer('right')
+    expect((await h.agent.wait()).type).toBe('completed')
+    const again = { focus: 'syntax', mode: 'learn', audience: 'senior_dev', count: 5, scope: 'src' }
+    expect((await h.page.post('api/start', again)).body.run).toMatchObject({ focus: 'syntax' })
+    expect(await h.agent.wait()).toMatchObject({ type: 'started', focus: 'syntax', mode: 'learn' })
+  })
+
   it('never sends the answer of an open question to the page', async () => {
     await h.begin()
     await add(...times(2, question))

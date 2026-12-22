@@ -12,7 +12,11 @@ const FILES = {
   'src/notes.md': 'about the code',
   'other/x.ts': 'x',
 }
-const cite = (name: string) => ({ file: `src/${name}.ts` })
+const cite = (name: string, startLine = 1, endLine = 2) => ({
+  file: `src/${name}.ts`,
+  startLine,
+  endLine,
+})
 
 describe('a run about the whole part', () => {
   let project: ReturnType<typeof fixtureProject>
@@ -48,21 +52,50 @@ describe('a run about the whole part', () => {
     expect((await h.page.state()).ended).toBe('completed')
   })
 
-  it('starts broad and keeps details in the minority', async () => {
-    await h.begin({ scope: 'src' })
+  it('Architecture is about whole files and starts with the big picture', async () => {
+    const event = await h.begin({ scope: 'src' })
+    expect(event).toMatchObject({ focus: 'architecture' })
+    expect(event.rules).toContain('Focus: Architecture')
     const ask = (...questions: unknown[]) => h.agent.call('add_questions', { questions })
-    const detail = (n: number) => question(n, { kind: 'detail' })
-    expect((await ask(detail(1))).text).toContain('Start with the whole')
-    expect((await ask(question(1), detail(2), detail(3))).isError).toBe(false)
-    expect((await ask(detail(4))).text).toContain('at most 2 of 5')
+    expect((await ask(question(1, { kind: 'detail' }))).text).toContain(
+      'give kind overview or file',
+    )
+    expect((await ask(question(1, { kind: 'file' }))).text).toContain('Start with the whole')
+    expect((await ask(question(1), question(2, { kind: 'file' }))).isError).toBe(false)
+    expect((await h.page.state()).questions.map((q) => q.kind)).toEqual(['overview', 'file'])
   })
 
-  it('shows whole files, but saves only their start', async () => {
+  it('Syntax is about a few lines, and has no "every file"', async () => {
+    const start = { focus: 'syntax', mode: 'learn', audience: 'junior_dev', scope: 'src' }
+    await h.agent.call('start_session')
+    expect((await h.page.post('api/start', { ...start, count: 'all' })).status).toBe(409)
+    expect((await h.page.post('api/start', { ...start, count: 5 })).status).toBe(200)
+    expect(await h.agent.wait()).toMatchObject({ rules: expect.stringContaining('Focus: Syntax') })
+    expect((await add(step(1, { kind: 'overview' }))).text).toContain('kind detail')
+    expect((await add(step(1, { kind: undefined, citation: cite('a', 1, 41) }))).text).toContain(
+      'at most 40',
+    )
+    expect((await add(step(1, { kind: undefined, citation: cite('a', 50, 60) }))).isError).toBe(
+      false,
+    )
+    expect((await h.page.state()).steps[0]?.kind).toBe('detail')
+  })
+
+  it('always marks the lines that matter', async () => {
+    await h.begin({ mode: 'learn', scope: 'src' })
+    const whole = await add(step(1, { citation: { file: 'src/a.ts' } }))
+    expect(whole.isError).toBe(true)
+    expect(whole.text).toContain('startLine')
+  })
+
+  it('shows whole files on the page, but saves only the marked part', async () => {
     await h.begin({ mode: 'learn', scope: 'src' })
     await add(step(1, { citation: cite('a'), alsoSee: [cite('b')] }))
     const shown = (await h.page.state()).steps[0]
-    expect(shown?.excerpt).toMatchObject({ firstLine: 1, totalLines: 200 })
-    expect(shown?.excerpt).not.toHaveProperty('highlight')
+    expect(shown?.excerpt).toMatchObject({
+      totalLines: 200,
+      highlight: { startLine: 1, endLine: 2 },
+    })
     expect(shown?.more?.[0]?.file).toBe('src/b.ts')
     expect((await h.page.get('api/file?path=src/a.ts')).lines).toHaveLength(200)
     expect(JSON.stringify(h.record())).not.toContain('line 60')

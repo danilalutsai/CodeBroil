@@ -2,6 +2,7 @@
 import { computed, provide, ref } from 'vue'
 import CopyButton from './CopyButton.vue'
 import ExitButton from './ExitButton.vue'
+import HomeScreen from './HomeScreen.vue'
 import LearnView from './LearnView.vue'
 import QuizView from './QuizView.vue'
 import ResultView from './ResultView.vue'
@@ -35,9 +36,17 @@ const over = computed(
     </div>
   </div>
   <LearnView v-if="state.run?.mode === 'learn'" :source="source" />
-  <ResultView v-else-if="over" :state="state" :source="source" />
+  <ResultView v-else-if="over" :state="state" :source="source">
+    <HomeScreen
+      v-if="source.start"
+      again
+      :preselect="state.run && { ...state.run, scope: state.run.scope.paths.join(', ') }"
+      :busy="busy"
+      @start="source.start"
+    />
+  </ResultView>
   <QuizView v-else :source="source" @result="showResult = true" />
-  <p v-if="state.run?.mode === 'learn' ? state.status === 'ended' : over" class="center">
+  <p v-if="state.run?.mode === 'learn' ? state.status === 'ended' : over && !source.start" class="center">
     <button type="button" class="secondary" :disabled="busy" @click="source.exit">
       Back to main page
     </button>

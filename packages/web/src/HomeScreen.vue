@@ -3,8 +3,12 @@ import {
   AUDIENCES,
   Audience,
   COUNTS,
+  choicesOf,
   DEFAULT_COUNT,
+  FOCUSES,
+  type Focus,
   MAX_COUNT,
+  MODES,
   type Mode,
   type PageState,
   type ScopeOptions,
@@ -12,14 +16,16 @@ import {
 } from '@codebroil/shared'
 import { computed, onMounted, ref, watch } from 'vue'
 import { fetchScopes } from './api'
+import ChoiceButtons from './ChoiceButtons.vue'
 import HomeInfo from './HomeInfo.vue'
 import HomeIntro from './HomeIntro.vue'
-import ModeButtons from './ModeButtons.vue'
 import { vRise } from './motion'
 
-const props = defineProps<{ preselect?: PageState['preselect']; busy: boolean }>()
+/** The choices before a run. `again`: below a result, without the introduction. */
+const props = defineProps<{ preselect?: PageState['preselect']; busy: boolean; again?: boolean }>()
 const emit = defineEmits<{ start: [choice: StartChoice] }>()
 
+const focus = ref<Focus>()
 const mode = ref<Mode>()
 const audience = ref<Audience>()
 const scope = ref('')
@@ -30,6 +36,7 @@ const options = ref<ScopeOptions>()
 watch(
   () => props.preselect,
   (pre) => {
+    focus.value ??= pre?.focus
     mode.value ??= pre?.mode
     audience.value ??= pre?.audience
     scope.value ||= pre?.scope ?? ''
@@ -40,14 +47,24 @@ onMounted(async () => {
   options.value = await fetchScopes().catch(() => undefined)
 })
 
+// "Every file" is about files, so it belongs to Architecture.
+watch(focus, (f) => {
+  if (f !== 'architecture' && count.value === 'all') count.value = DEFAULT_COUNT
+})
+
 const chips = computed(() => options.value?.suggestions.slice(0, 6) ?? [])
 const ready = computed(
-  () => mode.value && audience.value && (scope.value.trim() || options.value?.wholeAllowed),
+  () =>
+    focus.value &&
+    mode.value &&
+    audience.value &&
+    (scope.value.trim() || options.value?.wholeAllowed),
 )
 
 function start() {
-  if (!mode.value || !audience.value || !ready.value) return
+  if (!focus.value || !mode.value || !audience.value || !ready.value) return
   emit('start', {
+    focus: focus.value,
     mode: mode.value,
     audience: audience.value,
     count: count.value,
@@ -58,10 +75,16 @@ function start() {
 
 <template>
   <section class="home">
-    <HomeIntro />
-    <ModeButtons v-model="mode" />
+    <HomeIntro v-if="!again" />
+    <h2 v-else class="again">Go again</h2>
+    <p class="choose">What do you want to know?</p>
+    <ChoiceButtons v-model="focus" :choices="choicesOf(FOCUSES)" name="Focus" />
+    <template v-if="focus">
+      <p class="choose">How?</p>
+      <ChoiceButtons v-model="mode" :choices="choicesOf(MODES)" name="Mode" />
+    </template>
 
-    <form v-if="mode" v-rise.children class="setup" @submit.prevent="start">
+    <form v-if="focus && mode" v-rise.children class="setup" @submit.prevent="start">
       <div class="field">
         <label for="scope">Which part?</label>
         <input
@@ -110,16 +133,18 @@ function start() {
             <input v-model="count" type="radio" name="count" :value="n" />
             {{ n }}
           </label>
-          <label class="pill" :class="{ on: count === 'all' }">
+          <label v-if="focus === 'architecture'" class="pill" :class="{ on: count === 'all' }">
             <input v-model="count" type="radio" name="count" value="all" />
             Every file
           </label>
         </div>
         <p class="muted small">
           {{
-            count === 'all'
-              ? `The big picture, then every file of this part. Up to ${MAX_COUNT}, so it takes the longest to write.`
-              : 'The big picture first, then the most important files, then details.'
+            focus === 'syntax'
+              ? 'The lines that matter most, marked inside their files.'
+              : count === 'all'
+                ? `The big picture, then every file of this part. Up to ${MAX_COUNT}, so it takes the longest to write.`
+                : 'The big picture first, then the most important files.'
           }}
         </p>
       </fieldset>
@@ -127,6 +152,6 @@ function start() {
       <button type="submit" class="primary big" :disabled="!ready || busy">Start</button>
     </form>
 
-    <HomeInfo installed />
+    <HomeInfo v-if="!again" installed />
   </section>
 </template>

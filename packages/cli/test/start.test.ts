@@ -43,7 +43,13 @@ describe('starting', () => {
   it('explains a part it cannot use, and lets the user try again', async () => {
     await h.agent.call('start_session')
     const start = (scope: string) =>
-      h.page.post('api/start', { mode: 'learn', audience: 'junior_dev', count: 5, scope })
+      h.page.post('api/start', {
+        focus: 'architecture',
+        mode: 'learn',
+        audience: 'junior_dev',
+        count: 5,
+        scope,
+      })
     expect((await start('nope')).body.error).toContain('No folder, file or package called "nope"')
     expect((await start('../')).body.error).toContain('outside the Project')
     expect((await start('.env')).body.error).toContain('secrets')
@@ -53,7 +59,13 @@ describe('starting', () => {
   it('offers only 5, 10, 20 or 50', async () => {
     await h.agent.call('start_session')
     const start = (count: number) =>
-      h.page.post('api/start', { mode: 'learn', audience: 'junior_dev', count, scope: '' })
+      h.page.post('api/start', {
+        focus: 'architecture',
+        mode: 'learn',
+        audience: 'junior_dev',
+        count,
+        scope: '',
+      })
     expect((await start(3)).status).toBe(400)
     expect((await start(50)).status).toBe(200)
   })
@@ -71,7 +83,13 @@ describe('starting', () => {
     h = await startHarness(project.root, { maxTokens: 100 })
     await h.agent.call('start_session')
     const start = (scope: string) =>
-      h.page.post('api/start', { mode: 'learn', audience: 'junior_dev', count: 5, scope })
+      h.page.post('api/start', {
+        focus: 'architecture',
+        mode: 'learn',
+        audience: 'junior_dev',
+        count: 5,
+        scope,
+      })
     expect((await h.page.get('api/scopes')).wholeAllowed).toBe(false)
     expect((await start('')).body.error).toContain('too big')
     expect((await start('src')).body.error).toContain('too big')
@@ -82,7 +100,13 @@ describe('starting', () => {
     await h.agent.call('start_session')
     const early = await h.agent.call('add_questions', { questions: times(1, question) })
     expect(early.text).toContain('has not pressed Start')
-    await h.page.post('api/start', { mode: 'learn', audience: 'junior_dev', count: 5, scope: '' })
+    await h.page.post('api/start', {
+      focus: 'architecture',
+      mode: 'learn',
+      audience: 'junior_dev',
+      count: 5,
+      scope: '',
+    })
     await h.agent.wait()
     const other = await h.agent.call('add_questions', { questions: times(1, question) })
     expect(other.text).toContain('use add_steps')

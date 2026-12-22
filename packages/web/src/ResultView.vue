@@ -2,6 +2,7 @@
 import {
   AUDIENCES,
   formatPoints,
+  HINT_COST,
   missed,
   outcomeOf,
   type PageState,
@@ -37,6 +38,7 @@ const answered = computed(() => props.state.questions.filter((q) => q.answer))
         <span data-outcome="right">✓ {{ score.right }} right ({{ formatPoints(score.right) }})</span>
         <span data-outcome="wrong">✕ {{ score.wrong }} wrong ({{ formatPoints(score.wrong * -0.5) }})</span>
         <span data-outcome="skipped">– {{ score.skipped }} skipped</span>
+        <span v-if="score.hinted">{{ score.hinted }} {{ score.hinted === 1 ? 'hint' : 'hints' }} ({{ formatPoints(score.hinted * -HINT_COST) }})</span>
       </p>
     </header>
     <ScoreScale :state="state" />
@@ -49,6 +51,8 @@ const answered = computed(() => props.state.questions.filter((q) => q.answer))
         :source="source"
       />
     </div>
+
+    <slot />
 
     <h2 v-if="answered.length">Answers</h2>
     <details v-for="(q, i) in answered" :key="q.id" class="past">

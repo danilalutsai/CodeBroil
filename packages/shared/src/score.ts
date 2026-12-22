@@ -1,6 +1,8 @@
 import type { PageState, QuizQuestion } from './record.js'
 
 export const POINTS = { right: 1, wrong: -0.5, skipped: 0 } as const
+/** Taken off whatever the answer gets, when the hint was shown. */
+export const HINT_COST = 0.25
 
 export type Outcome = 'right' | 'wrong' | 'skipped'
 
@@ -13,7 +15,8 @@ export function outcomeOf(q: QuizQuestion): Outcome | undefined {
 
 export function pointsOf(q: QuizQuestion): number {
   const outcome = outcomeOf(q)
-  return outcome ? POINTS[outcome] : 0
+  if (!outcome) return 0
+  return POINTS[outcome] - (q.hinted ? HINT_COST : 0)
 }
 
 /** The grading scale, as shares of one point per Question. */
@@ -34,6 +37,8 @@ export interface Score {
   right: number
   wrong: number
   skipped: number
+  /** Answered Questions whose hint was shown. */
+  hinted: number
   answered: number
 }
 
@@ -53,6 +58,7 @@ export function scoreOf(state: PageState): Score {
     right: n('right'),
     wrong: n('wrong'),
     skipped: n('skipped'),
+    hinted: answered.filter((q) => q.hinted).length,
     answered: answered.length,
   }
 }
