@@ -43,6 +43,7 @@ onUnmounted(() => {
 
     <section>
       <h2>{{ installed ? 'How it works' : 'How to start' }}</h2>
+      <!-- The steps to get going, joined by a line that fills as you scroll. -->
       <ol ref="guide" v-rise.children.scroll class="guide">
         <span ref="line" class="guide-line" aria-hidden="true" />
         <li v-if="!installed">
@@ -67,6 +68,14 @@ onUnmounted(() => {
           <h3>Wait a moment</h3>
           <p class="muted">Your agent reads that part and writes the first questions or steps.</p>
         </li>
+      </ol>
+      <!-- Then what to expect: numbered on, without the line. -->
+      <ol
+        v-rise.children.scroll
+        class="guide after"
+        :style="{ counterReset: `step ${installed ? 2 : 3}` }"
+        :start="installed ? 3 : 4"
+      >
         <li>
           <h3>Answer or read</h3>
           <p class="muted">

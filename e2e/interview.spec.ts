@@ -187,7 +187,8 @@ test('Learn, then a quiz on it, with the real server, page and a scripted agent'
     await page.getByRole('button', { name: 'Skip' }).click()
     await page.getByRole('button', { name: 'Exit' }).click()
     await page.getByRole('button', { name: 'Stay' }).click()
-    await page.getByRole('button', { name: 'Exit' }).click()
+    // The name at the top leads home too, asking the same question first
+    await page.getByRole('link', { name: 'CodeBroil' }).click()
     await page.getByRole('button', { name: 'Leave' }).click()
     await expect(page.getByRole('heading', { name: 'Know your own code.' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Website' })).toBeVisible()

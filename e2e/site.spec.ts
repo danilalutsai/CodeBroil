@@ -93,4 +93,8 @@ test('the History shows sample runs: a lesson to read again and a quiz to retake
   await page.getByRole('button', { name: '← All' }).click()
   await page.getByRole('button', { name: '← Back' }).click()
   await expect(page.getByText('Pick both to try the demo.')).toBeVisible()
+  // The name at the top leads back to the main page
+  await page.getByRole('button', { name: 'History' }).click()
+  await page.getByRole('link', { name: 'CodeBroil' }).click()
+  await expect(page.getByText('Pick both to try the demo.')).toBeVisible()
 })

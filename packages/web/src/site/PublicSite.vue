@@ -14,6 +14,13 @@ const mode = ref<Mode>()
 const demo = ref<HTMLElement>()
 const history = ref(false)
 const samples = demoHistory()
+/** The name at the top: the website's main page, from the History or a demo. */
+function home() {
+  history.value = false
+  focus.value = undefined
+  mode.value = undefined
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
 function openHistory() {
   history.value = true
   window.scrollTo(0, 0)
@@ -27,7 +34,7 @@ watch(mode, async () => {
 
 <template>
   <main class="site">
-    <TopBar :brand="history">
+    <TopBar :brand="history" @home="home">
       <button v-if="!history" type="button" class="quiet" @click="openHistory">History</button>
     </TopBar>
     <HistoryView v-if="history" closable :store="samples" @close="history = false">

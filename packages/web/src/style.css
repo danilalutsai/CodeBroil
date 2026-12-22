@@ -1310,6 +1310,13 @@ input:not([type="radio"], [type="checkbox"]) {
   background-clip: text;
   color: transparent;
 }
+.home-link {
+  color: inherit;
+  text-decoration: none;
+}
+.home-link .wordmark {
+  cursor: pointer;
+}
 .intro-brand {
   margin: 0 0 1.2rem;
 }
