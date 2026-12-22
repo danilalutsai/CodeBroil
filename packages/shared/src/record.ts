@@ -27,7 +27,7 @@ export interface QuizQuestion {
   /** Index in options. Hidden from the page until the Question is answered. */
   correct?: number
   explanation?: string
-  /** Hidden from the page until asked for. Missing in records from before 1.2. */
+  /** Hidden from the page until asked for. Missing in records from before 1.1. */
   hint?: string
   /** The user asked for the hint: it costs points. */
   hinted?: true
@@ -55,12 +55,12 @@ export interface RunLink {
 }
 
 export interface Run {
-  /** Missing in records from before 1.2. */
+  /** Missing in records from before 1.1. */
   focus?: Focus
   mode: Mode
   audience: Audience
   count: number
-  /** Records from before 1.2 may have asked for every file of the Scope. */
+  /** Records from before 1.1 may have asked for every file of the Scope. */
   every?: boolean
   scope: Scope
   from?: RunLink

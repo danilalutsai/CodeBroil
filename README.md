@@ -4,7 +4,7 @@ AI writes your code fast. Can you still explain it?
 
 CodeBroil checks how well you know the app you built with AI. Your own coding agent reads your repo, then quizzes you on it or explains it to you, on a local page. Use it before an interview, a code review or the next bug.
 
-![A quiz question with one right and one wrong answer, then Learn](https://raw.githubusercontent.com/danilalutsai/CodeBroil/main/docs/images/demo.gif)
+![Picking Architecture and Interview, a quiz question with a hint, then Learn](https://raw.githubusercontent.com/danilalutsai/CodeBroil/main/docs/images/demo.gif)
 
 [Try the demo](https://danilalutsai.github.io/CodeBroil/)
 
