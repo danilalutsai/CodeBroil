@@ -60,7 +60,7 @@ export interface Run {
   mode: Mode
   audience: Audience
   count: number
-  /** The user asked for every file of the Scope. */
+  /** Records from before 1.2 may have asked for every file of the Scope. */
   every?: boolean
   scope: Scope
   from?: RunLink

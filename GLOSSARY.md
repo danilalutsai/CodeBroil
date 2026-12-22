@@ -5,11 +5,11 @@ CodeBroil helps developers know the code they built (often with AI help): they *
 ## Runs
 
 **Interview**:
-A quiz of 5, 10, 20 or 50 **Questions**, or enough for **Every file**, about one **Scope**, for one **Audience**, in English. It can end early; one that stops without finishing is **Abandoned**.
+A quiz of 5, 10, 20 or 50 **Questions**, about one **Scope**, for one **Audience**, in English. It can end early; one that stops without finishing is **Abandoned**.
 _Avoid_: Test, exam
 
 **Learn**:
-A run of 5, 10, 20 or 50 **Steps**, or enough for **Every file**, explaining one **Scope** for one **Audience**.
+A run of 5, 10, 20 or 50 **Steps**, explaining one **Scope** for one **Audience**.
 _Avoid_: Recap, tutorial, study mode
 
 **Focus**:
@@ -29,10 +29,6 @@ The codebase a **Run** is about, identified by its git remote or, without one, b
 **Scope**:
 The part of the **Project** the user picks before a **Run**, from a tree: one or more folders and files, or everything when the **Project** is small enough. In Architecture, a related file from outside it may be shown beside the code, never as the code a **Question** or **Step** is about.
 _Avoid_: Filter
-
-**Every file**:
-A size of Architecture **Run** that covers every code file of the **Scope**, up to 50 **Questions** or **Steps**. Small files share one.
-_Avoid_: Full, complete
 
 ## Content
 

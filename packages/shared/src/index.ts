@@ -85,11 +85,7 @@ export const StartChoice = z.object({
   focus: Focus,
   mode: Mode,
   audience: Audience,
-  /** "all": as many as it takes to cover every file of the part. Architecture only. */
-  count: z.union([
-    z.literal('all'),
-    Count.refine((n) => (COUNTS as readonly number[]).includes(n)),
-  ]),
+  count: Count.refine((n) => (COUNTS as readonly number[]).includes(n)),
   /** Folders, files or packages, comma-separated. Empty means the whole Project. */
   scope: z.string().trim().max(500),
 })

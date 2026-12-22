@@ -7,7 +7,6 @@ import {
   DEFAULT_COUNT,
   FOCUSES,
   type Focus,
-  MAX_COUNT,
   MODES,
   type Mode,
   type PageState,
@@ -33,7 +32,7 @@ const audience = ref<Audience>()
 const picked = ref<string[]>([])
 /** The user pressed OK under the tree. */
 const placed = ref(false)
-const count = ref<number | 'all'>(DEFAULT_COUNT)
+const count = ref<number>(DEFAULT_COUNT)
 const options = ref<ScopeOptions>()
 
 // The agent may preselect after the page has loaded; never override the user's own pick.
@@ -55,11 +54,6 @@ watch(
 )
 onMounted(async () => {
   options.value = await fetchScopes().catch(() => undefined)
-})
-
-// "Every file" is about files, so it belongs to Architecture.
-watch(focus, (f) => {
-  if (f !== 'architecture' && count.value === 'all') count.value = DEFAULT_COUNT
 })
 
 const ready = computed(() => focus.value && mode.value && audience.value && placed.value)
@@ -126,18 +120,12 @@ function start() {
             <input v-model="count" type="radio" name="count" :value="n" />
             {{ n }}
           </label>
-          <label v-if="focus === 'architecture'" class="pill" :class="{ on: count === 'all' }">
-            <input v-model="count" type="radio" name="count" value="all" />
-            Every file
-          </label>
         </div>
         <p class="muted small">
           {{
             focus === 'syntax'
               ? 'The lines that matter most, marked inside their files.'
-              : count === 'all'
-                ? `The big picture, then every file of this part. Up to ${MAX_COUNT}, so it takes the longest to write.`
-                : 'The big picture first, then the most important files.'
+              : 'The big picture first, then the most important files and how they fit.'
           }}
         </p>
       </fieldset>

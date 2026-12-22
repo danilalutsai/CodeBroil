@@ -50,7 +50,7 @@ const LISTED_FILES = 300
 
 /** What the agent must follow, sent once with the started event. */
 export function rulesFor(run: Run, files: { file: string; lines: number }[]): string {
-  const { audience, mode, count, every, basedOn } = run
+  const { audience, mode, count, basedOn } = run
   const focus = run.focus ?? 'architecture'
   const { words, about, depth } = VOICE[audience]
   const several = files.length > 1
@@ -78,11 +78,9 @@ export function rulesFor(run: Run, files: { file: string; lines: number }[]): st
             ? 'Every one is kind overview or file. Start with overview (what the part is for, what it is built on, which file does what, what happens from a user action to the result), then go file by file, with overview again where files work together.'
             : 'Every one is kind file: what it is responsible for, who uses it, what it relies on, and its main parts.'
           : 'Every one is kind detail. Pick the lines that matter most and are easy to misread. Go through the files in a sensible order, not always the first lines of a file.',
-        every
-          ? 'The user asked for every file: each file below must be cited at least once, in citation or alsoSee. Give important files their own; group small, similar or test files.'
-          : several && architecture
-            ? 'There may be more files than places: choose the files the part could not work without.'
-            : '',
+        several && architecture
+          ? 'Most important first: the files the part could not work without (entry points, core logic, the wiring between files, where data lives) and how the project is constructed (what it is built on, how files depend on each other). Less important files (small helpers, config, tests, types) only when places are left, grouped. Never spend one on a minor file while an important one is missing. The user can pick minor files on their own if they want them.'
+          : '',
         `Files in scope (lines): ${files
           .slice(0, LISTED_FILES)
           .map((f) => `${f.file} (${f.lines})`)

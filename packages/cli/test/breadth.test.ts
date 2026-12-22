@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { fixtureProject, question, startHarness, step, times } from './harness.js'
+import { fixtureProject, question, startHarness, step } from './harness.js'
 
 const lines = (n: number) => Array.from({ length: n }, (_, i) => `line ${i + 1}`).join('\n')
 const FILES = {
@@ -31,25 +31,13 @@ describe('a run about the whole part', () => {
   })
   const add = (...steps: unknown[]) => h.agent.call('add_steps', { steps })
 
-  it('"every file" sizes the run by the files, and lists them for the agent', async () => {
-    const event = await h.begin({ mode: 'learn', scope: 'src', count: 'all' })
-    expect(event.count).toBe(7)
+  it('puts the most important files first, and lists the code files for the agent', async () => {
+    const event = await h.begin({ mode: 'learn', scope: 'src' })
+    expect(event.rules).toContain('Most important first')
     expect(event.rules).toContain('src/a.ts (200)')
     expect(event.rules).not.toContain('notes.md')
-    expect(event.rules).toContain('must be cited at least once')
-  })
-
-  it('"every file" does not finish with a file left out', async () => {
-    await h.begin({ mode: 'learn', scope: 'src', count: 'all' })
-    const first = await add(
-      step(1, { kind: 'overview', citation: cite('a'), alsoSee: [cite('b')] }),
-      ...times(5, (i) => step(i + 1, { citation: cite('c') })),
-    )
-    expect(first.text).toContain('Not covered yet: src/d.ts, src/e.ts, src/f.ts')
-    const last = (alsoSee: unknown[]) => add(step(7, { citation: cite('d'), alsoSee }))
-    expect((await last([])).text).toContain('not covered: src/e.ts, src/f.ts')
-    expect((await last([cite('e'), cite('f')])).isError).toBe(false)
-    expect((await h.page.state()).ended).toBe('completed')
+    const all = { focus: 'architecture', mode: 'learn', audience: 'junior_dev', scope: 'src' }
+    expect((await h.page.post('api/start', { ...all, count: 'all' })).status).toBe(400)
   })
 
   it('Architecture is about whole files and starts with the big picture', async () => {
@@ -65,10 +53,10 @@ describe('a run about the whole part', () => {
     expect((await h.page.state()).questions.map((q) => q.kind)).toEqual(['overview', 'file'])
   })
 
-  it('Syntax is about a few lines, and has no "every file"', async () => {
+  it('Syntax is about a few lines', async () => {
     const start = { focus: 'syntax', mode: 'learn', audience: 'junior_dev', scope: 'src' }
     await h.agent.call('start_session')
-    expect((await h.page.post('api/start', { ...start, count: 'all' })).status).toBe(409)
+    expect((await h.page.post('api/start', { ...start, count: 'all' })).status).toBe(400)
     expect((await h.page.post('api/start', { ...start, count: 5 })).status).toBe(200)
     expect(await h.agent.wait()).toMatchObject({ rules: expect.stringContaining('Focus: Syntax') })
     expect((await add(step(1, { kind: 'overview' }))).text).toContain('kind detail')

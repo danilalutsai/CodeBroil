@@ -56,7 +56,7 @@ Then say: _"Use CodeBroil."_
 
 ## How it works
 
-1. Pick **Architecture** or **Syntax**, **Interview** or **Learn**, the part of the code (folder, file or package), your level, and 5, 10, 20, 50 or (Architecture) **Every file**.
+1. Pick **Architecture** or **Syntax**, **Interview** or **Learn**, the part of the code (folder, file or package), your level, and 5, 10, 20 or 50. Architecture covers the most important files first.
 2. Your agent reads only that part and writes the quiz or the explanations.
 3. The page grades every click at once and shows why.
 

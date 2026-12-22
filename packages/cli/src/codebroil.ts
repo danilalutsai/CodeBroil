@@ -8,7 +8,6 @@ import {
   type Focus,
   hideAnswers,
   type Kind,
-  MAX_COUNT,
   type Mode,
   missed,
   type PageState,
@@ -206,17 +205,8 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
             // From the main screen, or from the result of the run before.
             if (session.getState().status === 'active') throw new SessionError('Already started')
             const { focus, mode, audience } = choice
-            const every = choice.count === 'all'
-            if (every && focus !== 'architecture') {
-              throw new SessionError('"Every file" is for Architecture')
-            }
             const scope = await resolveScope(options.root, choice.scope, maxTokens)
-            // One for the whole, one per file; a single file still deserves a few.
-            const count =
-              choice.count === 'all'
-                ? Math.min(MAX_COUNT, Math.max(5, codeFiles(options.root, scope.paths).length + 1))
-                : choice.count
-            session.start({ focus, mode, audience, count, ...(every && { every }), scope })
+            session.start({ focus, mode, audience, count: choice.count, scope })
           },
           async next(mode: Mode) {
             if (!current || session.getState().next !== 'live') {
@@ -254,7 +244,7 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
     return kind
   }
 
-  /** Architecture starts with the whole and, with "every file", covers all of them. */
+  /** Architecture starts with the whole. */
   function checkBreadth(run: Run, batch: { kind?: Kind; excerpt: Excerpt; more?: Excerpt[] }[]) {
     if (run.basedOn || run.focus !== 'architecture') return
     const { questions, steps } = session.getState()
@@ -262,19 +252,6 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
     if (!sent.length && files.length > 1 && batch[0]?.kind !== 'overview') {
       throw new SessionError('Start with the whole: the first one must be kind overview')
     }
-    if (!run.every || batch.length < session.remaining()) return
-    const missing = uncovered(batch.flatMap(excerptsOf))
-    const room = batch.reduce((n, x) => n + 8 - (x.more?.length ?? 0), 0)
-    if (missing.length && missing.length <= room) {
-      throw new SessionError(
-        `This is the last batch, but these files are not covered: ${missing.join(', ')}. Cover them here, in citation or alsoSee`,
-      )
-    }
-  }
-  function uncovered(extra: Excerpt[] = []): string[] {
-    const cited = citedFiles()
-    for (const e of extra) cited.add(e.file)
-    return files.map((f) => f.file).filter((f) => !cited.has(f))
   }
 
   async function citeAll(where: string, run: Run, citation: Citation, alsoSee: Citation[]) {
@@ -315,11 +292,8 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
   /** What to do after a batch. */
   function afterBatch(what: string): string {
     const left = session.remaining()
-    const missing = session.getState().run?.every ? uncovered() : []
     return left
-      ? `Shown. ${left} more ${what} to send: keep going.${
-          missing.length ? ` Not covered yet: ${missing.slice(0, 60).join(', ')}.` : ''
-        }`
+      ? `Shown. ${left} more ${what} to send: keep going.`
       : 'All sent. Now call wait_for_user until it returns closed.'
   }
 
