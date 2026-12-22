@@ -123,6 +123,13 @@ export function estimateTokens(root: string, paths: string[] = []): number {
 /** Text about the code rather than code: no Step of its own. */
 const NOT_CODE = /(^|\/)(\.[^/]*|LICENSE[^/]*|[^/]*\.(md|mdx|txt|log|csv|map|snap))$/i
 
+/** Code files the user may pick on the main screen: no reading, so it stays fast in big Projects. */
+export function pickableFiles(root: string): string[] {
+  return (trackedFiles(root) ?? walk(root)).filter(
+    (f) => counts(f) && !NOT_CODE.test(f) && !f.split('/').some((p) => p.startsWith('.')),
+  )
+}
+
 /** The code files a run about `paths` should cover, with their number of lines. */
 export function codeFiles(root: string, paths: string[] = []): { file: string; lines: number }[] {
   return (trackedFiles(root) ?? walk(root))

@@ -66,7 +66,7 @@ export function rulesFor(run: Run, files: { file: string; lines: number }[]): st
       ? 'Read the files basedOn names completely, and others in scope when you need them. Claim only what you saw in the code.'
       : 'Read every file in scope completely before writing about it, and only those. Claim only what you saw in the code.',
     architecture
-      ? `Citing: the page shows each cited file whole and marks the cited lines, so the user reads what matters and scrolls for the rest. Always give startLine and endLine: the part your question or explanation is about (exports, the main function, the wiring), up to ${citedLinesMax(focus)} lines. Use alsoSee for the other files involved, also with the lines that matter.`
+      ? `Citing: the page shows each cited file whole and marks the cited lines, so the user reads what matters and scrolls for the rest. Always give startLine and endLine: the part your question or explanation is about (exports, the main function, the wiring), up to ${citedLinesMax(focus)} lines. Use alsoSee for the other files involved, also with the lines that matter. Only when the part cannot be understood without it, alsoSee may show a related file from outside the part, such as the one that calls it.`
       : `Citing: always give startLine and endLine around the few lines you ask about or explain, up to ${citedLinesMax(focus)}. The page marks them inside the whole file. Use alsoSee only when another file is needed to understand them.`,
     'English. Straight to the point: no intro, no filler.',
   ]

@@ -102,12 +102,13 @@ export interface Scope {
   paths: string[]
 }
 
-/** What the page offers under "Which part?". */
+/** What the page offers under "Which part?": a tree of folders and files. */
 export interface ScopeOptions {
   project: string
   /** False when the Project is too big to cover whole. */
   wholeAllowed: boolean
-  suggestions: string[]
+  /** Code files the user may pick, relative to the Project root; folders follow from them. */
+  files: string[]
 }
 
 export const StartSessionInput = z.object({

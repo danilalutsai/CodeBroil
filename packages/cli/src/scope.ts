@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import type { Scope, ScopeOptions } from '@codebroil/shared'
-import { allowedFile, CitationError, projectPath } from './excerpt.js'
-import { estimateTokens, inScope, trackedFiles, walk } from './size.js'
+import { allowedFile, CitationError, looksSecret, projectPath } from './excerpt.js'
+import { estimateTokens, inScope, pickableFiles, trackedFiles, walk } from './size.js'
 
 interface Package {
   name: string
@@ -69,21 +69,10 @@ export async function resolveScope(root: string, text: string, maxTokens: number
   return { label: unique.join(', '), paths: unique }
 }
 
-/** Packages first, then folders, shallow before deep. */
 export function scopeOptions(root: string, maxTokens: number): ScopeOptions {
-  const files = projectFiles(root)
-  const folders = new Set<string>()
-  for (const f of files) {
-    for (let d = dirname(f); d !== '.'; d = dirname(d)) if (!d.startsWith('.')) folders.add(d)
-  }
-  const depth = (p: string) => p.split('/').length
-  const byDepth = [...folders].sort((a, b) => depth(a) - depth(b) || a.localeCompare(b))
   return {
     project: basename(resolve(root)),
     wholeAllowed: estimateTokens(root) <= maxTokens,
-    suggestions: [...new Set([...packagesIn(root, files).map((p) => p.path), ...byDepth])].slice(
-      0,
-      200,
-    ),
+    files: pickableFiles(root).filter((f) => !looksSecret(f)),
   }
 }

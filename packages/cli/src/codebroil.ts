@@ -280,12 +280,19 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
   async function citeAll(where: string, run: Run, citation: Citation, alsoSee: Citation[]) {
     const excerpt = await cite(where, run, citation)
     const more: Excerpt[] = []
-    for (const c of alsoSee) more.push(await cite(where, run, c))
+    // Files work together: Architecture may show a related file from outside the part beside it.
+    const outside = run.focus === 'architecture'
+    for (const c of alsoSee) more.push(await cite(where, run, c, outside))
     return { excerpt, ...(more.length && { more }) }
   }
 
   /** The page shows the whole file; the cited lines are what the user should look at. */
-  async function cite(where: string, run: Run, citation: Citation): Promise<Excerpt> {
+  async function cite(
+    where: string,
+    run: Run,
+    citation: Citation,
+    outside = false,
+  ): Promise<Excerpt> {
     const { startLine, endLine } = citation
     const lines = endLine - startLine + 1
     const max = citedLinesMax(run.focus)
@@ -295,9 +302,11 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
       )
     }
     const excerpt = await readExcerpt(options.root, citation)
-    if (!inScope(excerpt.file, run.scope.paths)) {
+    if (!outside && !inScope(excerpt.file, run.scope.paths)) {
       throw new CitationError(
-        `${where} cites ${excerpt.file}, outside the scope (${run.scope.label})`,
+        `${where} cites ${excerpt.file}, outside the scope (${run.scope.label})${
+          run.focus === 'architecture' ? ': only alsoSee may show a related file from outside' : ''
+        }`,
       )
     }
     return excerpt

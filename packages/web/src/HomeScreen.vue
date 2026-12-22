@@ -17,6 +17,7 @@ import {
 import { computed, onMounted, ref, watch } from 'vue'
 import { fetchScopes } from './api'
 import ChoiceButtons from './ChoiceButtons.vue'
+import FolderTree from './FolderTree.vue'
 import HomeInfo from './HomeInfo.vue'
 import HomeIntro from './HomeIntro.vue'
 import { vRise } from './motion'
@@ -28,7 +29,10 @@ const emit = defineEmits<{ start: [choice: StartChoice] }>()
 const focus = ref<Focus>()
 const mode = ref<Mode>()
 const audience = ref<Audience>()
-const scope = ref('')
+/** Folders and files, as their paths. */
+const picked = ref<string[]>([])
+/** The user pressed OK under the tree. */
+const placed = ref(false)
 const count = ref<number | 'all'>(DEFAULT_COUNT)
 const options = ref<ScopeOptions>()
 
@@ -39,7 +43,13 @@ watch(
     focus.value ??= pre?.focus
     mode.value ??= pre?.mode
     audience.value ??= pre?.audience
-    scope.value ||= pre?.scope ?? ''
+    if (!placed.value && pre?.scope) {
+      picked.value = pre.scope
+        .split(',')
+        .map((p) => p.trim())
+        .filter(Boolean)
+      placed.value = true
+    }
   },
   { immediate: true },
 )
@@ -52,14 +62,7 @@ watch(focus, (f) => {
   if (f !== 'architecture' && count.value === 'all') count.value = DEFAULT_COUNT
 })
 
-const chips = computed(() => options.value?.suggestions.slice(0, 6) ?? [])
-const ready = computed(
-  () =>
-    focus.value &&
-    mode.value &&
-    audience.value &&
-    (scope.value.trim() || options.value?.wholeAllowed),
-)
+const ready = computed(() => focus.value && mode.value && audience.value && placed.value)
 
 function start() {
   if (!focus.value || !mode.value || !audience.value || !ready.value) return
@@ -68,7 +71,7 @@ function start() {
     mode: mode.value,
     audience: audience.value,
     count: count.value,
-    scope: scope.value.trim(),
+    scope: picked.value.join(', '),
   })
 }
 </script>
@@ -86,35 +89,25 @@ function start() {
 
     <form v-if="focus && mode" v-rise.children class="setup" @submit.prevent="start">
       <div class="field">
-        <label for="scope">Which part?</label>
-        <input
-          id="scope"
-          v-model="scope"
-          list="scopes"
-          autocomplete="off"
-          :placeholder="
-            options && !options.wholeAllowed
-              ? 'A folder, file or package'
-              : 'A folder, file or package. Empty = everything'
-          "
-        />
-        <datalist id="scopes">
-          <option v-for="s in options?.suggestions" :key="s" :value="s" />
-        </datalist>
-        <div class="chips">
-          <button
-            v-for="c in chips"
-            :key="c"
-            type="button"
-            class="chip"
-            :class="{ on: scope === c }"
-            @click="scope = scope === c ? '' : c"
-          >
-            {{ c }}
-          </button>
-        </div>
+        <span class="label" id="part">Which part?</span>
+        <template v-if="!placed">
+          <FolderTree
+            v-if="options"
+            v-model="picked"
+            :files="options.files"
+            :whole-allowed="options.wholeAllowed"
+            aria-labelledby="part"
+            @ok="placed = true"
+          />
+          <p v-else class="muted small">Reading the folders…</p>
+        </template>
+        <p v-else class="picked">
+          <span>{{ picked.length ? picked.join(', ') : 'Whole project' }}</span>
+          <button type="button" class="quiet" @click="placed = false">Change</button>
+        </p>
       </div>
 
+      <template v-if="placed">
       <fieldset class="field">
         <legend>Level</legend>
         <div class="pills">
@@ -149,7 +142,8 @@ function start() {
         </p>
       </fieldset>
 
-      <button type="submit" class="primary big" :disabled="!ready || busy">Start</button>
+        <button type="submit" class="primary big" :disabled="!ready || busy">Start</button>
+      </template>
     </form>
 
     <HomeInfo v-if="!again" installed />

@@ -70,12 +70,16 @@ describe('starting', () => {
     expect((await start(50)).status).toBe(200)
   })
 
-  it('suggests packages and folders', async () => {
+  it('offers the code files to pick from, without secrets or ignored files', async () => {
     await h.agent.call('start_session')
-    expect(await h.page.get('api/scopes')).toMatchObject({
-      wholeAllowed: true,
-      suggestions: ['packages/api', 'packages', 'src'],
-    })
+    const { wholeAllowed, files } = await h.page.get('api/scopes')
+    expect(wholeAllowed).toBe(true)
+    expect([...files].sort()).toEqual([
+      'packages/api/index.ts',
+      'packages/api/package.json',
+      'src/a.ts',
+      'src/b.ts',
+    ])
   })
 
   it('asks for a smaller part when the code is too big', async () => {

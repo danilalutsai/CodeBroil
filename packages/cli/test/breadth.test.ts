@@ -81,6 +81,21 @@ describe('a run about the whole part', () => {
     expect((await h.page.state()).steps[0]?.kind).toBe('detail')
   })
 
+  it('Architecture may show a related file from outside the part, but only beside it', async () => {
+    await h.begin({ mode: 'learn', scope: 'src' })
+    const other = { file: 'other/x.ts', startLine: 1, endLine: 1 }
+    expect((await add(step(1, { citation: other }))).text).toContain('outside the scope')
+    expect((await add(step(1, { alsoSee: [other] }))).isError).toBe(false)
+    expect((await h.page.get('api/file?path=other/x.ts')).lines).toEqual(['x'])
+  })
+
+  it('Syntax stays inside the part', async () => {
+    await h.begin({ focus: 'syntax', mode: 'learn', scope: 'src' })
+    const other = { file: 'other/x.ts', startLine: 1, endLine: 1 }
+    const res = await add(step(1, { kind: 'detail', alsoSee: [other] }))
+    expect(res.text).toContain('outside the scope')
+  })
+
   it('always marks the lines that matter', async () => {
     await h.begin({ mode: 'learn', scope: 'src' })
     const whole = await add(step(1, { citation: { file: 'src/a.ts' } }))

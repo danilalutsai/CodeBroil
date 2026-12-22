@@ -27,7 +27,7 @@ _Avoid_: Persona, role
 The codebase a **Run** is about, identified by its git remote or, without one, by its folder.
 
 **Scope**:
-The part of the **Project** the user picks before a **Run**: folders, files or packages, or everything when the **Project** is small enough.
+The part of the **Project** the user picks before a **Run**, from a tree: one or more folders and files, or everything when the **Project** is small enough. In Architecture, a related file from outside it may be shown beside the code, never as the code a **Question** or **Step** is about.
 _Avoid_: Filter
 
 **Every file**:
