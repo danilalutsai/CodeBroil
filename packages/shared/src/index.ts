@@ -1,26 +1,19 @@
 import { z } from 'zod'
 
-/** What a Question or a Step points at: a file, or lines of it (1-based and inclusive). */
+/**
+ * What a Question or a Step points at: the lines that matter in a file (1-based and inclusive).
+ * The page shows the whole file around them.
+ */
 export const Citation = z
   .object({
     file: z.string().min(1).describe('Path relative to the Project root'),
-    startLine: z
-      .number()
-      .int()
-      .min(1)
-      .optional()
-      .describe('Leave out both lines for the whole file'),
-    endLine: z.number().int().min(1).optional(),
+    startLine: z.number().int().min(1).describe('First line of the part that matters'),
+    endLine: z.number().int().min(1),
   })
-  .refine((c) => (c.startLine === undefined) === (c.endLine === undefined), {
-    message: 'Give both startLine and endLine, or neither for the whole file',
-  })
-  .refine((c) => (c.endLine ?? 1) >= (c.startLine ?? 1), {
-    message: 'endLine must be >= startLine',
-  })
+  .refine((c) => c.endLine >= c.startLine, { message: 'endLine must be >= startLine' })
 export type Citation = z.infer<typeof Citation>
 
-/** Cited lines with a little context around them, or the start of a file cited as a whole. */
+/** Cited lines with a little context around them. */
 export interface Excerpt {
   file: string
   /** 1-based number of the first line in `lines`. */
@@ -28,15 +21,31 @@ export interface Excerpt {
   lines: string[]
   /** Earlier lines the highlighter needs to know where it is, e.g. `<script>`. Not shown. */
   lead?: string[]
-  /** The cited lines. Missing when the whole file is meant. */
+  /** The cited lines. Missing in records from before 1.2 that cited a whole file. */
   highlight?: { startLine: number; endLine: number }
   /** How many lines the file had. */
   totalLines?: number
 }
 
-/** Interview: a quiz with points. Learn: short explanations, Step by Step. */
+/** Interview: a quiz with points. Learn: explanations, Step by Step. */
 export const Mode = z.enum(['interview', 'learn'])
 export type Mode = z.infer<typeof Mode>
+export const MODES: Record<Mode, { label: string; hint: string }> = {
+  interview: { label: 'Interview', hint: 'A tricky quiz, with points' },
+  learn: { label: 'Learn', hint: 'Your app explained to you' },
+}
+
+/** For buttons: the values in order, with their label and hint. */
+export const choicesOf = <T extends string>(all: Record<T, { label: string; hint: string }>) =>
+  (Object.keys(all) as T[]).map((value) => ({ value, ...all[value] }))
+
+/** Architecture: what the files are for and how they fit. Syntax: what some lines do, up close. */
+export const Focus = z.enum(['architecture', 'syntax'])
+export type Focus = z.infer<typeof Focus>
+export const FOCUSES: Record<Focus, { label: string; hint: string }> = {
+  architecture: { label: 'Architecture', hint: 'What each file is for and how they fit' },
+  syntax: { label: 'Syntax', hint: 'What the code does, line by line' },
+}
 
 /** Sets the vocabulary and what matters, not the amount of text. */
 export const Audience = z.enum([
@@ -73,9 +82,10 @@ const Count = z.number().int().min(1).max(MAX_COUNT)
 
 /** What the user picks on the main screen. */
 export const StartChoice = z.object({
+  focus: Focus,
   mode: Mode,
   audience: Audience,
-  /** "all": as many as it takes to cover every file of the part. */
+  /** "all": as many as it takes to cover every file of the part. Architecture only. */
   count: z.union([
     z.literal('all'),
     Count.refine((n) => (COUNTS as readonly number[]).includes(n)),
@@ -101,6 +111,9 @@ export interface ScopeOptions {
 }
 
 export const StartSessionInput = z.object({
+  focus: Focus.optional().describe(
+    'Preselect, if the user asked about architecture/structure or about syntax/what lines do',
+  ),
   mode: Mode.optional().describe('Preselect, if the user said interview/quiz or learn/explain'),
   audience: Audience.optional().describe('Preselect, if the user named a level'),
   scope: z
@@ -113,8 +126,8 @@ export const StartSessionInput = z.object({
     .describe('Record id, only when the prompt gives one. Starts at once on the same code.'),
 })
 
-const kind = Kind.describe(
-  'overview: the whole part and how its files work together. file: what one file is responsible for. detail: some lines.',
+const kind = Kind.optional().describe(
+  'Architecture: overview (the whole part and how its files work together) or file (what one file is responsible for). Syntax: detail, the default.',
 )
 const alsoSee = z
   .array(Citation)
@@ -136,6 +149,13 @@ export const QuestionInput = z.object({
     .trim()
     .min(1)
     .describe('Why the correct option is right and where the trap is. Never mention letters.'),
+  hint: z
+    .string()
+    .trim()
+    .min(1)
+    .describe(
+      'Shown only if the user asks, for 0.25 points: where to look or what to think about. Never the answer.',
+    ),
   citation: Citation,
   alsoSee,
 })
@@ -172,6 +192,10 @@ export const AnswerInput = z.object({
 })
 export type AnswerInput = z.infer<typeof AnswerInput>
 
+/** From the page: show the hint of the open Question. */
+export const HintInput = z.object({ questionId: z.string().min(1) })
+export type HintInput = z.infer<typeof HintInput>
+
 /** What a run built on an earlier one is about: the Steps learned, or the Questions missed. */
 export interface BasedOn {
   title: string
@@ -186,6 +210,7 @@ export interface BasedOn {
 export type AgentEvent =
   | {
       type: 'started'
+      focus: Focus
       mode: Mode
       audience: Audience
       count: number

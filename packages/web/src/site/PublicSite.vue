@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import type { Mode } from '@codebroil/shared'
+import { choicesOf, FOCUSES, type Focus, MODES, type Mode } from '@codebroil/shared'
 import { nextTick, ref, watch } from 'vue'
+import ChoiceButtons from '../ChoiceButtons.vue'
 import HomeInfo from '../HomeInfo.vue'
 import HomeIntro from '../HomeIntro.vue'
-import ModeButtons from '../ModeButtons.vue'
 import ThemeSwitcher from '../ThemeSwitcher.vue'
 import DemoPlayer from './DemoPlayer.vue'
 
+const focus = ref<Focus>()
 const mode = ref<Mode>()
 const demo = ref<HTMLElement>()
 watch(mode, async () => {
@@ -21,12 +22,23 @@ watch(mode, async () => {
     <ThemeSwitcher />
     <div class="home">
       <HomeIntro />
-      <ModeButtons v-model="mode" />
-      <p class="center muted small">Pick one to try the demo.</p>
+      <p class="choose">What do you want to know?</p>
+      <ChoiceButtons v-model="focus" :choices="choicesOf(FOCUSES)" name="Focus" />
+      <template v-if="focus">
+        <p class="choose">How?</p>
+        <ChoiceButtons v-model="mode" :choices="choicesOf(MODES)" name="Mode" />
+      </template>
+      <p class="center muted small">Pick both to try the demo.</p>
     </div>
 
-    <section v-if="mode" ref="demo" class="demo" aria-label="Demo">
-      <DemoPlayer :key="mode" :mode="mode" @next="mode = $event" @exit="mode = undefined" />
+    <section v-if="focus && mode" ref="demo" class="demo" aria-label="Demo">
+      <DemoPlayer
+        :key="focus + mode"
+        :focus="focus"
+        :mode="mode"
+        @next="mode = $event"
+        @exit="mode = undefined"
+      />
     </section>
 
     <HomeInfo />

@@ -5,6 +5,7 @@ import {
   type BasedOn,
   type Citation,
   type Excerpt,
+  type Focus,
   hideAnswers,
   type Kind,
   MAX_COUNT,
@@ -25,7 +26,7 @@ import {
 } from '@codebroil/shared'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
-import { LIMITS, maxDetails, rulesFor } from './audiences.js'
+import { citedLinesMax, LIMITS, rulesFor } from './audiences.js'
 import { CitationError, readExcerpt, readWhole } from './excerpt.js'
 import { createPageApp, type RunningPage, startPageServer } from './page-server.js'
 import { resolveScope, scopeOptions } from './scope.js'
@@ -51,7 +52,7 @@ export interface CodebroilOptions {
   home?: string
   /** Size of code, in estimated tokens, one run may cover. */
   maxTokens?: number
-  /** How long the agent keeps waiting for a next run. Defaults: 3 min after an Interview, 30 after Learn. */
+  /** How long the agent keeps waiting for a next run. Defaults: 10 min after an Interview, 30 after Learn. */
   nextMs?: number
 }
 
@@ -66,7 +67,7 @@ export interface Codebroil {
 
 const INSTRUCTIONS = `CodeBroil teaches the user their own code, or quizzes them on it, on a local page. Use it when they ask to be interviewed, quizzed or tested on their code (Interview), or to learn, review or understand it (Learn).
 Flow:
-1. Call start_session right away. Do not read code yet: the user picks mode, part of the code, level and count on the page. Preselect only what they said in chat.
+1. Call start_session right away. Do not read code yet: the user picks the focus (Architecture or Syntax), the mode, the part of the code, the level and the count on the page. Preselect only what they said in chat.
 2. Call wait_for_user until it returns started. It carries the choices and the rules.
 3. Read the code in scope, then send everything in batches: add_questions for an Interview, add_steps for Learn. The page grades the quiz itself.
 4. Keep calling wait_for_user. On started the user began another run: go to 3. Stop on closed.
@@ -140,7 +141,7 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
   }
 
   const session = new Session(newRecorder, rules, {
-    interviewMs: options.nextMs ?? 3 * 60_000,
+    interviewMs: options.nextMs ?? 10 * 60_000,
     learnMs: options.nextMs ?? 30 * 60_000,
   })
 
@@ -175,6 +176,7 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
       maxTokens,
     )
     return {
+      focus: state.run.focus ?? 'architecture',
       mode,
       audience: state.run.audience,
       count: mode === 'interview' ? state.run.count : basedOn.length,
@@ -201,16 +203,20 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
             return readWhole(options.root, path).catch(() => undefined)
           },
           async start(choice: StartChoice) {
-            if (session.getState().status !== 'home') throw new SessionError('Already started')
-            const { mode, audience } = choice
-            const scope = await resolveScope(options.root, choice.scope, maxTokens)
+            // From the main screen, or from the result of the run before.
+            if (session.getState().status === 'active') throw new SessionError('Already started')
+            const { focus, mode, audience } = choice
             const every = choice.count === 'all'
+            if (every && focus !== 'architecture') {
+              throw new SessionError('"Every file" is for Architecture')
+            }
+            const scope = await resolveScope(options.root, choice.scope, maxTokens)
             // One for the whole, one per file; a single file still deserves a few.
             const count =
               choice.count === 'all'
                 ? Math.min(MAX_COUNT, Math.max(5, codeFiles(options.root, scope.paths).length + 1))
                 : choice.count
-            session.start({ mode, audience, count, ...(every && { every }), scope })
+            session.start({ focus, mode, audience, count, ...(every && { every }), scope })
           },
           async next(mode: Mode) {
             if (!current || session.getState().next !== 'live') {
@@ -232,20 +238,29 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
     return new Set([...questions, ...steps].flatMap(excerptsOf).map((e) => e.file))
   }
 
-  /** Keeps a run about the whole: enough overview and file, and with "every file" all of them. */
+  /** The Kind an item gets in this Focus, or why it does not fit. */
+  function kindFor(focus: Focus, where: string, kind: Kind | undefined): Kind {
+    if (focus === 'syntax') {
+      if (kind && kind !== 'detail') {
+        throw new SessionError(`${where}: the user chose Syntax, so every one is kind detail`)
+      }
+      return 'detail'
+    }
+    if (kind !== 'overview' && kind !== 'file') {
+      throw new SessionError(
+        `${where}: the user chose Architecture, so give kind overview or file. Ask about what files are for and how they work together, not about single lines`,
+      )
+    }
+    return kind
+  }
+
+  /** Architecture starts with the whole and, with "every file", covers all of them. */
   function checkBreadth(run: Run, batch: { kind?: Kind; excerpt: Excerpt; more?: Excerpt[] }[]) {
-    if (run.basedOn) return
+    if (run.basedOn || run.focus !== 'architecture') return
     const { questions, steps } = session.getState()
     const sent = run.mode === 'interview' ? questions : steps
-    if (!sent.length && batch[0]?.kind === 'detail') {
-      throw new SessionError('Start with the whole: the first one must be kind overview or file')
-    }
-    const max = maxDetails(run.count, files.length)
-    const details = [...sent, ...batch].filter((x) => x.kind === 'detail').length
-    if (details > max) {
-      throw new SessionError(
-        `Too many of kind detail: at most ${max} of ${run.count}. Make the others about whole files or how files work together`,
-      )
+    if (!sent.length && files.length > 1 && batch[0]?.kind !== 'overview') {
+      throw new SessionError('Start with the whole: the first one must be kind overview')
     }
     if (!run.every || batch.length < session.remaining()) return
     const missing = uncovered(batch.flatMap(excerptsOf))
@@ -262,24 +277,28 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
     return files.map((f) => f.file).filter((f) => !cited.has(f))
   }
 
-  async function citeAll(where: string, scope: Scope, citation: Citation, alsoSee: Citation[]) {
-    const excerpt = await cite(where, scope, citation)
+  async function citeAll(where: string, run: Run, citation: Citation, alsoSee: Citation[]) {
+    const excerpt = await cite(where, run, citation)
     const more: Excerpt[] = []
-    for (const c of alsoSee) more.push(await cite(where, scope, c))
+    for (const c of alsoSee) more.push(await cite(where, run, c))
     return { excerpt, ...(more.length && { more }) }
   }
 
-  async function cite(where: string, scope: Scope, citation: Citation): Promise<Excerpt> {
-    const { startLine = 1, endLine = 1 } = citation
+  /** The page shows the whole file; the cited lines are what the user should look at. */
+  async function cite(where: string, run: Run, citation: Citation): Promise<Excerpt> {
+    const { startLine, endLine } = citation
     const lines = endLine - startLine + 1
-    if (lines > LIMITS.citedLines) {
+    const max = citedLinesMax(run.focus)
+    if (lines > max) {
       throw new CitationError(
-        `${where} cites ${lines} lines; at most ${LIMITS.citedLines}: pick the ones that matter, or leave out the lines for the whole file`,
+        `${where} cites ${lines} lines of ${citation.file}; at most ${max}: mark only the part that matters`,
       )
     }
     const excerpt = await readExcerpt(options.root, citation)
-    if (!inScope(excerpt.file, scope.paths)) {
-      throw new CitationError(`${where} cites ${excerpt.file}, outside the scope (${scope.label})`)
+    if (!inScope(excerpt.file, run.scope.paths)) {
+      throw new CitationError(
+        `${where} cites ${excerpt.file}, outside the scope (${run.scope.label})`,
+      )
     }
     return excerpt
   }
@@ -304,10 +323,10 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
     'start_session',
     {
       description:
-        'Open the CodeBroil page, where the user picks Interview (quiz) or Learn, the part of the code, the level and the count. Call it first, before reading any code; then call wait_for_user.',
+        'Open the CodeBroil page, where the user picks Architecture or Syntax, Interview (quiz) or Learn, the part of the code, the level and the count. Call it first, before reading any code; then call wait_for_user.',
       inputSchema: StartSessionInput.shape,
     },
-    guarded(async ({ mode, audience, scope, from }) => {
+    guarded(async ({ focus, mode, audience, scope, from }) => {
       if (from) {
         const found = findRecords(home).find((r) => r.record.id === from)?.record
         if (!found) return error(`There is no record with id ${from}; start without from`)
@@ -315,6 +334,7 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
         session.start(await follow(found, mode))
       } else {
         session.home({
+          ...(focus && { focus }),
           ...(mode && { mode }),
           ...(audience && { audience }),
           ...(scope && { scope }),
@@ -329,7 +349,7 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
     'add_questions',
     {
       description:
-        'Interview: add 1-10 quiz questions, about the whole part, whole files, or some lines. Give the correct option and three wrong ones; the server shuffles them and grades the answers. Call it until all are sent.',
+        'Interview: add 1-10 quiz questions. Give the correct option, three wrong ones and a hint; the server shuffles them and grades the answers. Call it until all are sent.',
       inputSchema: AddQuestionsInput.shape,
     },
     guarded(async ({ questions }) => {
@@ -347,6 +367,10 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
         checkWords(`${where}: the question`, q.question, LIMITS.question)
         for (const o of options) checkWords(`${where}: option "${o}"`, o, LIMITS.option)
         checkWords(`${where}: the explanation`, q.explanation, LIMITS.quizExplanation)
+        checkWords(`${where}: the hint`, q.hint, LIMITS.hint)
+        if (q.hint.toLowerCase().includes(q.correct.toLowerCase())) {
+          return error(`${where}: the hint gives the answer away. Point to where to look instead`)
+        }
         const longestWrong = Math.max(...q.wrong.map((o) => o.length))
         if (q.correct.length > longestWrong * 1.3 + 5) {
           return error(
@@ -358,11 +382,12 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
           id: randomUUID(),
           topic: q.topic,
           text: q.question,
-          kind: q.kind,
-          ...(await citeAll(where, run.scope, q.citation, q.alsoSee)),
+          kind: kindFor(run.focus ?? 'architecture', where, q.kind),
+          ...(await citeAll(where, run, q.citation, q.alsoSee)),
           options: shuffled,
           correct: shuffled.indexOf(q.correct),
           explanation: q.explanation,
+          hint: q.hint,
         })
       }
       checkBreadth(run, out)
@@ -374,8 +399,7 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
   server.registerTool(
     'add_steps',
     {
-      description:
-        'Learn: add 1-10 explanations, of the whole part, of whole files, or of some lines. Call it until all are sent.',
+      description: 'Learn: add 1-10 explanations. Call it until all are sent.',
       inputSchema: AddStepsInput.shape,
     },
     guarded(async ({ steps }) => {
@@ -395,8 +419,8 @@ export function createCodebroil(options: CodebroilOptions): Codebroil {
           title: s.title,
           explanation: s.explanation,
           ...(s.sections.length && { sections: s.sections }),
-          kind: s.kind,
-          ...(await citeAll(where, run.scope, s.citation, s.alsoSee)),
+          kind: kindFor(run.focus ?? 'architecture', where, s.kind),
+          ...(await citeAll(where, run, s.citation, s.alsoSee)),
           keyTerms: s.keyTerms,
         })
       }

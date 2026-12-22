@@ -1,4 +1,14 @@
-import type { Audience, BasedOn, Excerpt, KeyTerm, Kind, Mode, Scope, Section } from './index.js'
+import type {
+  Audience,
+  BasedOn,
+  Excerpt,
+  Focus,
+  KeyTerm,
+  Kind,
+  Mode,
+  Scope,
+  Section,
+} from './index.js'
 
 /** Bump when the record format changes. Version 1 (typed Answers) is no longer read. */
 export const SCHEMA_VERSION = 2
@@ -17,6 +27,10 @@ export interface QuizQuestion {
   /** Index in options. Hidden from the page until the Question is answered. */
   correct?: number
   explanation?: string
+  /** Hidden from the page until asked for. Missing in records from before 1.2. */
+  hint?: string
+  /** The user asked for the hint: it costs points. */
+  hinted?: true
   /** Set once answered. No choice means Skipped. */
   answer?: { choice?: number }
 }
@@ -41,6 +55,8 @@ export interface RunLink {
 }
 
 export interface Run {
+  /** Missing in records from before 1.2. */
+  focus?: Focus
   mode: Mode
   audience: Audience
   count: number
@@ -56,6 +72,7 @@ export type RecordEvent = { at: string } & (
   | ({ type: 'started' } & Run)
   | { type: 'questions'; questions: QuizQuestion[] }
   | { type: 'steps'; steps: Step[] }
+  | { type: 'hinted'; questionId: string }
   | { type: 'answered'; questionId: string; choice?: number }
   | { type: 'ended'; reason: 'completed' | 'ended_early' }
 )
@@ -103,7 +120,7 @@ export interface PageState {
   /** home: nothing started yet. */
   status: 'home' | 'active' | 'ended'
   /** What the agent preselected from the chat. */
-  preselect?: { mode?: Mode; audience?: Audience; scope?: string }
+  preselect?: { focus?: Focus; mode?: Mode; audience?: Audience; scope?: string }
   run?: Run
   questions: QuizQuestion[]
   steps: Step[]
@@ -133,6 +150,8 @@ export function applyEvent(state: PageState, e: RecordEvent): PageState {
       return { ...state, questions: [...state.questions, ...e.questions] }
     case 'steps':
       return { ...state, steps: [...state.steps, ...e.steps] }
+    case 'hinted':
+      return patch(state, e.questionId, { hinted: true })
     case 'answered':
       return patch(state, e.questionId, {
         answer: { ...(e.choice !== undefined && { choice: e.choice }) },
@@ -146,14 +165,14 @@ export function applyEvent(state: PageState, e: RecordEvent): PageState {
 
 export const stateFromEvents = (events: RecordEvent[]): PageState => events.reduce(applyEvent, HOME)
 
-/** The state the page may see: no answer key for open Questions. */
+/** The state the page may see: no answer key for open Questions, and no hint not asked for. */
 export function hideAnswers(state: PageState): PageState {
   return {
     ...state,
     questions: state.questions.map((q) => {
       if (q.answer) return q
-      const { correct: _c, explanation: _e, ...open } = q
-      return open
+      const { correct: _c, explanation: _e, hint, ...open } = q
+      return { ...open, ...(q.hinted && { hint }) }
     }),
   }
 }

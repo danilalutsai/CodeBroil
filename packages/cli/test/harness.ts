@@ -35,14 +35,15 @@ export const question = (n: number | string, extra: Record<string, unknown> = {}
   question: `What is value ${n}?`,
   correct: `right ${n}`,
   wrong: [`wrong x${n}`, `wrong y${n}`, `wrong z${n}`],
-  kind: 'file',
+  kind: 'overview',
   explanation: 'Because line 1 says so.',
+  hint: 'Look at line 1.',
   citation: { file: 'src/a.ts', startLine: 1, endLine: 2 },
   ...extra,
 })
 export const step = (n: number | string, extra: Record<string, unknown> = {}) => ({
   title: `Step ${n}`,
-  kind: 'file',
+  kind: 'overview',
   explanation: `Explains ${n}.`,
   citation: { file: 'src/a.ts', startLine: 1, endLine: 2 },
   keyTerms: [{ term: 'const', meaning: 'a name that keeps its value' }],
@@ -112,6 +113,7 @@ export async function startHarness(root: string, options: Partial<CodebroilOptio
   async function begin(choice: Record<string, unknown> = {}) {
     await agent.call('start_session')
     const res = await page.post('api/start', {
+      focus: 'architecture',
       mode: 'interview',
       audience: 'junior_dev',
       count: 5,

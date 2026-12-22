@@ -52,6 +52,10 @@ function mark(i: number) {
       </button>
     </div>
 
+    <p v-if="question.hinted && question.hint" v-rise class="hint-box" role="note">
+      <strong>Hint</strong> {{ question.hint }}
+    </p>
+
     <div v-if="outcome" ref="panel" class="outcome" :data-outcome="outcome" role="status">
       <p class="outcome-head">
         <strong>{{ LABEL[outcome] }}</strong>

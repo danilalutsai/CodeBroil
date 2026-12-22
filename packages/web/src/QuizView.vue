@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { KINDS } from '@codebroil/shared'
+import { formatPoints, HINT_COST, KINDS } from '@codebroil/shared'
 import { computed, nextTick, ref, watch } from 'vue'
 import CodeView from './CodeView.vue'
 import { vRise } from './motion'
@@ -93,10 +93,19 @@ async function forward() {
               Answer
             </button>
             <button type="button" class="secondary" :disabled="busy" @click="answer()">Skip</button>
+            <button
+              v-if="!question.hinted"
+              type="button"
+              class="secondary"
+              :disabled="busy"
+              @click="source.hint(question.id)"
+            >
+              Hint {{ formatPoints(-HINT_COST) }}
+            </button>
             <button type="button" class="quiet end" :disabled="busy" @click="source.end">End quiz</button>
           </div>
         </template>
-        <p class="legend">Right +1 · Wrong −0.5 · Skip 0</p>
+        <p class="legend">Right +1 · Wrong −0.5 · Skip 0 · Hint {{ formatPoints(-HINT_COST) }}</p>
       </div>
     </div>
   </section>

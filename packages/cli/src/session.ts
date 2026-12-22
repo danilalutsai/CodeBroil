@@ -102,11 +102,12 @@ export class Session {
     this.save = this.newRecorder()
     this.nextUntil = undefined
     this.record({ type: 'started', ...run })
-    const { mode, audience, count, scope, basedOn } = run
+    const { focus = 'architecture', mode, audience, count, scope, basedOn } = run
     // Whatever the agent has not heard about the run before is outdated.
     this.queue = []
     this.push({
       type: 'started',
+      focus,
       mode,
       audience,
       count,
@@ -160,6 +161,16 @@ export class Session {
       this.record({ type: 'ended', reason: 'completed' })
       this.nextUntil = Date.now() + this.window.learnMs
     }
+  }
+
+  /** From the page: show the open Question's hint. Asking twice costs nothing more. */
+  hint(questionId: string): void {
+    const open = this.state.questions.find((q) => !q.answer)
+    if (this.state.status !== 'active' || !open || open.id !== questionId) {
+      throw new SessionError('That question is no longer open')
+    }
+    if (!open.hint) throw new SessionError('This question has no hint')
+    if (!open.hinted) this.record({ type: 'hinted', questionId })
   }
 
   /** From the page. The first answer wins; no choice means Skip. */

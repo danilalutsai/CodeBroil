@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import type { Mode } from '@codebroil/shared'
+import type { Focus, Mode } from '@codebroil/shared'
 import RunView from '../RunView.vue'
 import { useDemo } from './demo'
 
-const props = defineProps<{ mode: Mode }>()
+const props = defineProps<{ focus: Focus; mode: Mode }>()
 const emit = defineEmits<{ next: [mode: Mode]; exit: [] }>()
-const source = useDemo(props.mode, {
+const source = useDemo(props.focus, props.mode, {
   next: (mode) => emit('next', mode),
   exit: () => emit('exit'),
 })

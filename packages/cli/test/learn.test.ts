@@ -119,6 +119,7 @@ describe('Learn, and the run after it', () => {
     await h.page.post('api/home')
     expect((await h.page.state()).status).toBe('home')
     await h.page.post('api/start', {
+      focus: 'architecture',
       mode: 'interview',
       audience: 'recruiter',
       count: 10,
@@ -135,7 +136,13 @@ describe('Learn, and the run after it', () => {
     expect(h.saved(recordId).status).toBe('ended_early')
     expect((await add(step(2))).text).toContain('No run is open')
 
-    await h.page.post('api/start', { mode: 'learn', audience: 'recruiter', count: 5, scope: '' })
+    await h.page.post('api/start', {
+      focus: 'architecture',
+      mode: 'learn',
+      audience: 'recruiter',
+      count: 5,
+      scope: '',
+    })
     expect((await add(step(2))).text).toContain('started another run')
     expect((await h.page.state()).steps).toEqual([])
     expect(await h.agent.wait()).toMatchObject({ type: 'started', audience: 'recruiter' })
@@ -151,7 +158,13 @@ describe('Learn, and the run after it', () => {
 
   it('says so when no agent picks up the run', async () => {
     await h.agent.call('start_session')
-    const start = { mode: 'learn', audience: 'recruiter', count: 5, scope: '' }
+    const start = {
+      focus: 'architecture',
+      mode: 'learn',
+      audience: 'recruiter',
+      count: 5,
+      scope: '',
+    }
     expect((await h.page.post('api/start', start)).body.unheard).toBe(true)
     expect((await h.agent.wait()).type).toBe('started')
     expect((await h.page.state()).unheard).toBeUndefined()

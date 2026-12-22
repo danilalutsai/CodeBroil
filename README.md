@@ -8,8 +8,17 @@ CodeBroil checks how well you know the app you built with AI. Your own coding ag
 
 [Try the demo](https://danilalutsai.github.io/CodeBroil/)
 
-- **Interview**: a tricky A/B/C/D quiz about your code: the big picture, whole files and details. Right +1, wrong −0.5, skipped 0.
-- **Learn**: your app explained file by file, beside the code: what each file is for, how it works and what depends on it. Then a quiz on what you just read.
+First pick what you want to know:
+
+- **Architecture**: what each file is for, what it is built on and how the files work together.
+- **Syntax**: what the important lines do, and why they are written that way.
+
+Then how:
+
+- **Interview**: a tricky A/B/C/D quiz. Right +1, wrong −0.5, skipped 0. A hint costs 0.25.
+- **Learn**: explanations beside the code, then a quiz on what you just read.
+
+The page shows whole files and marks the lines that matter, so you read those first.
 
 Works with Claude Code, Codex, Cursor and VS Code Copilot. No account, no API key: your own agent is the AI.
 
@@ -47,7 +56,7 @@ Then say: _"Use CodeBroil."_
 
 ## How it works
 
-1. Pick **Interview** or **Learn**, the part of the code (folder, file or package), your level, and 5, 10, 20, 50 or **Every file**.
+1. Pick **Architecture** or **Syntax**, **Interview** or **Learn**, the part of the code (folder, file or package), your level, and 5, 10, 20, 50 or (Architecture) **Every file**.
 2. Your agent reads only that part and writes the quiz or the explanations.
 3. The page grades every click at once and shows why.
 
