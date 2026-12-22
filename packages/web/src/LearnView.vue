@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { AUDIENCES, KINDS, type PageState } from '@codebroil/shared'
+import { AUDIENCES, FOCUSES, KINDS, type PageState } from '@codebroil/shared'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import CodeView from './CodeView.vue'
 import { vRise } from './motion'
 import NextRun from './NextRun.vue'
 import type { Source } from './source'
+import WaitingNote from './WaitingNote.vue'
 
 const props = defineProps<{ source?: Source; record?: PageState; recordId?: string }>()
 const state = computed(() => props.source?.state.value ?? props.record)
@@ -64,6 +65,7 @@ watch([() => steps.value.length, writing], () => nextTick(onScroll))
     <header>
       <h1>Learn</h1>
       <p v-if="state?.run" class="muted">
+        {{ FOCUSES[state.run.focus ?? 'architecture'].label }} ·
         {{ AUDIENCES[state.run.audience].label }} · {{ state.run.scope.label }}
       </p>
     </header>
@@ -71,6 +73,7 @@ watch([() => steps.value.length, writing], () => nextTick(onScroll))
     <div v-if="!steps.length" class="empty">
       <span class="pulse" aria-hidden="true" />
       <p>{{ writing ? 'Reading your code…' : 'Nothing was written.' }}</p>
+      <WaitingNote v-if="writing" :waiting="state?.waiting" />
     </div>
 
     <div v-else class="learn-grid">

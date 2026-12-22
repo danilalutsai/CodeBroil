@@ -34,6 +34,10 @@ onUnmounted(() => {
           <h3>Nothing to sign up for</h3>
           <p>It runs on your computer. Your own coding agent is the AI, so no API key.</p>
         </li>
+        <li v-tilt>
+          <h3>Come back to it</h3>
+          <p>Every quiz and lesson is kept in your History. Retake a quiz or read a lesson again.</p>
+        </li>
       </ul>
     </section>
 
@@ -72,16 +76,16 @@ onUnmounted(() => {
         <li>
           <h3>Go again</h3>
           <p class="muted">
-            Learn what you missed, or take a quiz on what you just read. See old results with
-            <code>npx codebroil open</code>.
+            Learn what you missed, or take a quiz on what you just read. In
+            <strong>History</strong> you retake an old quiz or read a lesson again.
           </p>
         </li>
       </ol>
-      <details v-if="installed" class="more">
-        <summary>Add it to another agent</summary>
+      <div v-if="installed" class="more">
+        <h3>Add it to another agent</h3>
         <InstallBox />
         <p class="muted">Then start that agent in your project's folder and say “Use CodeBroil.”</p>
-      </details>
+      </div>
     </section>
 
     <footer class="muted small">

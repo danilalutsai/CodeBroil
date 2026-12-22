@@ -6,6 +6,7 @@ import { vRise } from './motion'
 import QuestionCard from './QuestionCard.vue'
 import ScoreScale from './ScoreScale.vue'
 import type { Source } from './source'
+import WaitingNote from './WaitingNote.vue'
 
 const props = defineProps<{ source: Source }>()
 const emit = defineEmits<{ result: [] }>()
@@ -66,6 +67,7 @@ async function forward() {
       <span class="pulse" aria-hidden="true" />
       <p>{{ state.questions.length ? 'Writing the next question…' : 'Reading your code…' }}</p>
       <p class="muted small">{{ state.run?.scope.label }}</p>
+      <WaitingNote v-if="!state.questions.length" :waiting="state.waiting" />
     </div>
 
     <div v-else class="split">

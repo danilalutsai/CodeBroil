@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   AUDIENCES,
+  FOCUSES,
   formatPoints,
   HINT_COST,
   missed,
@@ -17,7 +18,13 @@ import QuestionCard from './QuestionCard.vue'
 import ScoreScale from './ScoreScale.vue'
 import type { Source } from './source'
 
-const props = defineProps<{ state: PageState; source?: Source; recordId?: string }>()
+/** `before`: a retake, with the points of the first time. */
+const props = defineProps<{
+  state: PageState
+  source?: Source
+  recordId?: string
+  before?: number
+}>()
 const score = computed(() => scoreOf(props.state))
 const points = useCounter(() => score.value.points, 0)
 const head = ref<HTMLElement>()
@@ -31,8 +38,12 @@ const answered = computed(() => props.state.questions.filter((q) => q.answer))
       <h1>{{ score.grade }}</h1>
       <p class="big-points">{{ formatPoints(points, false) }}<small> / {{ score.outOf }}</small></p>
       <p v-if="state.run" class="muted">
+        {{ FOCUSES[state.run.focus ?? 'architecture'].label }} ·
         {{ AUDIENCES[state.run.audience].label }} · {{ state.run.scope.label }}
         <template v-if="state.ended === 'ended_early'"> · Ended early</template>
+      </p>
+      <p v-if="before !== undefined" class="muted">
+        Last time: {{ formatPoints(before, false) }} / {{ score.outOf }}
       </p>
       <p class="breakdown">
         <span data-outcome="right">✓ {{ score.right }} right ({{ formatPoints(score.right) }})</span>
@@ -43,7 +54,7 @@ const answered = computed(() => props.state.questions.filter((q) => q.answer))
     </header>
     <ScoreScale :state="state" />
 
-    <div v-if="missed(state).length" class="cta">
+    <div v-if="before === undefined && missed(state).length" class="cta">
       <NextRun
         mode="learn"
         label="Learn what I missed"

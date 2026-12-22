@@ -71,3 +71,9 @@ The ordered history of one **Run**, with the cited excerpts. Results and history
 
 **Abandoned**:
 The status of a **Run** that stopped before its end without the user ending it.
+
+**History**:
+Every **Record** of the user's **Runs**, finished or not, newest first. A **Learn** can be read again; an **Interview** can be retaken.
+
+**Retake**:
+An **Interview** from the **History** answered again in the page alone, with the options in a new order. It is graded like the first time and shown against its **Points**, but not saved and no agent is involved.

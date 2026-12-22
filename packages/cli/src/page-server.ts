@@ -6,6 +6,8 @@ import {
   HintInput,
   Mode,
   type PageState,
+  type RecordSummary,
+  type RunRecord,
   type ScopeOptions,
   StartChoice,
 } from '@codebroil/shared'
@@ -22,6 +24,7 @@ const TYPES: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
 }
 
 /** The built page itself, with SPA fallback to index.html. */
@@ -53,6 +56,18 @@ export interface PageHost {
   start(choice: StartChoice): Promise<void>
   /** Start a run built on the one just finished, while the agent waits. */
   next(mode: Mode): Promise<void>
+  /** Past records, newest first. */
+  history(): RecordSummary[]
+  record(ref: string): RunRecord | undefined
+}
+
+/** Read-only access to past records, in the main page and in the History viewer. */
+function historyRoutes(app: Hono, history: () => RecordSummary[], record: PageHost['record']) {
+  app.get('/api/history', (c) => c.json(history()))
+  app.get('/api/records/:dir/:file', (c) => {
+    const found = record(`${c.req.param('dir')}/${c.req.param('file')}`)
+    return found ? c.json(found) : c.json({ error: 'No such record' }, 404)
+  })
 }
 
 /** HTTP surface used by the page: read state, post user actions, and the built page itself. */
@@ -88,6 +103,7 @@ export function createPageApp(host: PageHost, webDir: string | undefined): Hono 
   action('/api/end', z.object({}), () => host.session.endEarly())
   action('/api/home', z.object({}), () => host.session.exit())
   action('/api/next', z.object({ mode: Mode }), ({ mode }) => host.next(mode))
+  historyRoutes(app, host.history, host.record)
 
   serveWeb(app, webDir)
   return app
@@ -97,14 +113,14 @@ export function createPageApp(host: PageHost, webDir: string | undefined): Hono 
 export function createHistoryApp(home: string, webDir: string | undefined): Hono {
   const app = new Hono()
   app.get('/api/mode', (c) => c.json({ mode: 'history' }))
-  app.get('/api/history', (c) => {
-    markAbandoned(home)
-    return c.json(listRecords(home))
-  })
-  app.get('/api/records/:dir/:file', (c) => {
-    const record = readRecord(home, `${c.req.param('dir')}/${c.req.param('file')}`)
-    return record ? c.json(record) : c.json({ error: 'No such record' }, 404)
-  })
+  historyRoutes(
+    app,
+    () => {
+      markAbandoned(home)
+      return listRecords(home)
+    },
+    (ref) => readRecord(home, ref),
+  )
   serveWeb(app, webDir)
   return app
 }

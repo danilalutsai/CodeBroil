@@ -4,7 +4,7 @@ import { nextTick, ref, watch } from 'vue'
 import ChoiceButtons from '../ChoiceButtons.vue'
 import HomeInfo from '../HomeInfo.vue'
 import HomeIntro from '../HomeIntro.vue'
-import ThemeSwitcher from '../ThemeSwitcher.vue'
+import TopBar from '../TopBar.vue'
 import DemoPlayer from './DemoPlayer.vue'
 
 const focus = ref<Focus>()
@@ -19,7 +19,7 @@ watch(mode, async () => {
 
 <template>
   <main class="site">
-    <ThemeSwitcher />
+    <TopBar />
     <div class="home">
       <HomeIntro />
       <p class="choose">What do you want to know?</p>
