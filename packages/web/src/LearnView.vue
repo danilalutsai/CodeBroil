@@ -1,63 +1,63 @@
 <script setup lang="ts">
-import { AUDIENCES, FOCUSES, KINDS, type PageState } from '@codebroil/shared'
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import CodeView from './CodeView.vue'
-import { vRise } from './motion'
-import NextRun from './NextRun.vue'
-import type { Source } from './source'
-import WaitingNote from './WaitingNote.vue'
+import { AUDIENCES, FOCUSES, KINDS, type PageState } from '@codebroil/shared';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import CodeView from './CodeView.vue';
+import { vRise } from './motion';
+import NextRun from './NextRun.vue';
+import type { Source } from './source';
+import WaitingNote from './WaitingNote.vue';
 
-const props = defineProps<{ source?: Source; record?: PageState; recordId?: string }>()
-const state = computed(() => props.source?.state.value ?? props.record)
-const steps = computed(() => state.value?.steps ?? [])
-const total = computed(() => state.value?.run?.count ?? 0)
-const writing = computed(() => state.value?.status === 'active')
-const declined = ref(false)
+const props = defineProps<{ source?: Source; record?: PageState; recordId?: string }>();
+const state = computed(() => props.source?.state.value ?? props.record);
+const steps = computed(() => state.value?.steps ?? []);
+const total = computed(() => state.value?.run?.count ?? 0);
+const writing = computed(() => state.value?.status === 'active');
+const declined = ref(false);
 
 /** Lines starting with "- " are a list, the rest is text. */
 function blocks(text: string) {
-  const out: { list: boolean; lines: string[] }[] = []
+  const out: { list: boolean; lines: string[] }[] = [];
   for (const line of text.split('\n')) {
-    const item = /^\s*[-•]\s+(.*)/.exec(line)?.[1]
-    const last = out.at(-1)
-    const list = item !== undefined
-    if (last?.list === list) last.lines.push(item ?? line)
-    else if (line.trim()) out.push({ list, lines: [item ?? line] })
+    const item = /^\s*[-•]\s+(.*)/.exec(line)?.[1];
+    const last = out.at(-1);
+    const list = item !== undefined;
+    if (last?.list === list) last.lines.push(item ?? line);
+    else if (line.trim()) out.push({ list, lines: [item ?? line] });
   }
-  return out
+  return out;
 }
 
 // The scroll scale: which Step is at reading height, and how far through all of them.
-const list = ref<HTMLElement>()
-const current = ref(0)
-const ratio = ref(0)
+const list = ref<HTMLElement>();
+const current = ref(0);
+const ratio = ref(0);
 function onScroll() {
-  const items = Array.from(list.value?.children ?? [])
-  if (!items.length || !total.value) return
-  const line = window.innerHeight * 0.4
-  const passed = items.filter((el) => el.getBoundingClientRect().top <= line).length
-  const i = Math.max(0, passed - 1)
-  const box = items[i]?.getBoundingClientRect()
-  const within = box ? Math.min(1, Math.max(0, (line - box.top) / box.height)) : 0
+  const items = Array.from(list.value?.children ?? []);
+  if (!items.length || !total.value) return;
+  const line = window.innerHeight * 0.4;
+  const passed = items.filter((el) => el.getBoundingClientRect().top <= line).length;
+  const i = Math.max(0, passed - 1);
+  const box = items[i]?.getBoundingClientRect();
+  const within = box ? Math.min(1, Math.max(0, (line - box.top) / box.height)) : 0;
   const atEnd =
     !writing.value &&
-    window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4
-  current.value = atEnd ? items.length - 1 : i
-  ratio.value = atEnd ? 1 : (i + within) / total.value
+    window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+  current.value = atEnd ? items.length - 1 : i;
+  ratio.value = atEnd ? 1 : (i + within) / total.value;
 }
 const go = (i: number) =>
-  list.value?.children[i]?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  list.value?.children[i]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
 onMounted(() => {
-  window.addEventListener('scroll', onScroll, { passive: true })
-  window.addEventListener('resize', onScroll)
-  onScroll()
-})
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll);
+  onScroll();
+});
 onUnmounted(() => {
-  window.removeEventListener('scroll', onScroll)
-  window.removeEventListener('resize', onScroll)
-})
-watch([() => steps.value.length, writing], () => nextTick(onScroll))
+  window.removeEventListener('scroll', onScroll);
+  window.removeEventListener('resize', onScroll);
+});
+watch([() => steps.value.length, writing], () => nextTick(onScroll));
 </script>
 
 <template>

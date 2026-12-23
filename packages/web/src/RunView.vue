@@ -1,29 +1,29 @@
 <script setup lang="ts">
-import { computed, provide, ref } from 'vue'
-import CopyButton from './CopyButton.vue'
-import ExitButton from './ExitButton.vue'
-import HomeScreen from './HomeScreen.vue'
-import LearnView from './LearnView.vue'
-import QuizView from './QuizView.vue'
-import ResultView from './ResultView.vue'
-import { READ_FILE, type Source, WAKE_PROMPT } from './source'
+import { computed, provide, ref } from 'vue';
+import CopyButton from './CopyButton.vue';
+import ExitButton from './ExitButton.vue';
+import HomeScreen from './HomeScreen.vue';
+import LearnView from './LearnView.vue';
+import QuizView from './QuizView.vue';
+import ResultView from './ResultView.vue';
+import { READ_FILE, type Source, WAKE_PROMPT } from './source';
 
-const props = defineProps<{ source: Source }>()
-const { state, busy } = props.source
+const props = defineProps<{ source: Source }>();
+const { state, busy } = props.source;
 
 // Several Questions or Steps show the same file: read it once per run.
-const files = new Map<string, ReturnType<Source['file']>>()
+const files = new Map<string, ReturnType<Source['file']>>();
 provide(READ_FILE, (path) => {
-  const known = files.get(path) ?? props.source.file(path)
-  files.set(path, known)
-  return known
-})
+  const known = files.get(path) ?? props.source.file(path);
+  files.set(path, known);
+  return known;
+});
 
 // After the last answer the user reads its explanation first. A reload goes straight to the result.
-const showResult = ref(state.value.status === 'ended')
+const showResult = ref(state.value.status === 'ended');
 const over = computed(
   () => state.value.status === 'ended' && (showResult.value || state.value.ended === 'ended_early'),
-)
+);
 </script>
 
 <template>

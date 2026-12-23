@@ -1,30 +1,30 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import HistoryView from './HistoryView.vue'
-import HomeScreen from './HomeScreen.vue'
-import { leaveAsked } from './leave'
-import RunView from './RunView.vue'
-import { useLiveSource } from './source'
-import TopBar from './TopBar.vue'
+import { ref } from 'vue';
+import HistoryView from './HistoryView.vue';
+import HomeScreen from './HomeScreen.vue';
+import { leaveAsked } from './leave';
+import RunView from './RunView.vue';
+import { useLiveSource } from './source';
+import TopBar from './TopBar.vue';
 
-const source = useLiveSource()
-const { state, error, busy } = source
-const history = ref(false)
+const source = useLiveSource();
+const { state, error, busy } = source;
+const history = ref(false);
 /** The name at the top: the main screen, from anywhere. A half-done quiz asks first. */
 function home() {
-  history.value = false
-  window.scrollTo({ top: 0, behavior: 'smooth' })
-  const s = state.value
-  if (s.status === 'home') return
+  history.value = false;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  const s = state.value;
+  if (s.status === 'home') return;
   if (s.status === 'active' && s.questions.some((q) => q.answer)) {
-    leaveAsked.value = true
-    return
+    leaveAsked.value = true;
+    return;
   }
-  source.exit()
+  source.exit();
 }
 function openHistory() {
-  history.value = true
-  window.scrollTo(0, 0)
+  history.value = true;
+  window.scrollTo(0, 0);
 }
 </script>
 

@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import CopyButton from './CopyButton.vue'
-import { vRise } from './motion'
+import { computed, ref } from 'vue';
+import CopyButton from './CopyButton.vue';
+import { vRise } from './motion';
 
 const json = (key: string) =>
-  `{\n  "${key}": {\n    "codebroil": {\n      "command": "npx",\n      "args": ["-y", "codebroil"]\n    }\n  }\n}`
+  `{\n  "${key}": {\n    "codebroil": {\n      "command": "npx",\n      "args": ["-y", "codebroil"]\n    }\n  }\n}`;
 const INSTALL = [
   { agent: 'Claude Code', file: 'Terminal', code: 'claude mcp add codebroil -- npx -y codebroil' },
   {
@@ -14,9 +14,9 @@ const INSTALL = [
   },
   { agent: 'Cursor', file: '.cursor/mcp.json', code: json('mcpServers') },
   { agent: 'VS Code', file: '.vscode/mcp.json', code: json('servers') },
-]
-const agent = ref('Claude Code')
-const install = computed(() => INSTALL.find((i) => i.agent === agent.value))
+];
+const agent = ref('Claude Code');
+const install = computed(() => INSTALL.find((i) => i.agent === agent.value));
 </script>
 
 <template>

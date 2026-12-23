@@ -1,20 +1,20 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
-import InstallBox from './InstallBox.vue'
-import { guideLine, vRise, vTilt } from './motion'
+import { onMounted, onUnmounted, ref } from 'vue';
+import InstallBox from './InstallBox.vue';
+import { guideLine, vRise, vTilt } from './motion';
 
 /** What CodeBroil is for and how to use it. Under the main screen of the app and the website. */
-defineProps<{ installed?: boolean }>()
+defineProps<{ installed?: boolean }>();
 
-const guide = ref<HTMLElement>()
-const line = ref<HTMLElement>()
-let made: { kill(): void }[] = []
+const guide = ref<HTMLElement>();
+const line = ref<HTMLElement>();
+let made: { kill(): void }[] = [];
 onMounted(() => {
-  if (guide.value && line.value) made = guideLine(guide.value, line.value)
-})
+  if (guide.value && line.value) made = guideLine(guide.value, line.value);
+});
 onUnmounted(() => {
-  for (const t of made) t.kill()
-})
+  for (const t of made) t.kill();
+});
 </script>
 
 <template>

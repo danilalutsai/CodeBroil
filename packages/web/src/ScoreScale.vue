@@ -1,20 +1,20 @@
 <script setup lang="ts">
-import { formatPoints, GRADES, outcomeOf, type PageState, scoreOf } from '@codebroil/shared'
-import { computed } from 'vue'
-import { useCounter } from './motion'
+import { formatPoints, GRADES, outcomeOf, type PageState, scoreOf } from '@codebroil/shared';
+import { computed } from 'vue';
+import { useCounter } from './motion';
 
-const props = defineProps<{ state: PageState }>()
+const props = defineProps<{ state: PageState }>();
 
-const score = computed(() => scoreOf(props.state))
-const points = useCounter(() => score.value.points)
-const bands = GRADES.map((g, i) => ({ ...g, width: (GRADES[i + 1]?.from ?? 1) - g.from }))
-const total = computed(() => props.state.run?.count ?? 0)
+const score = computed(() => scoreOf(props.state));
+const points = useCounter(() => score.value.points);
+const bands = GRADES.map((g, i) => ({ ...g, width: (GRADES[i + 1]?.from ?? 1) - g.from }));
+const total = computed(() => props.state.run?.count ?? 0);
 const segments = computed(() =>
   Array.from({ length: total.value }, (_, i) => {
-    const q = props.state.questions[i]
-    return (q && outcomeOf(q)) ?? 'open'
+    const q = props.state.questions[i];
+    return (q && outcomeOf(q)) ?? 'open';
   }),
-)
+);
 </script>
 
 <template>

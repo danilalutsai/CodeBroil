@@ -12,64 +12,64 @@ import {
   type PageState,
   type ScopeOptions,
   type StartChoice,
-} from '@codebroil/shared'
-import { computed, onMounted, ref, watch } from 'vue'
-import { fetchScopes } from './api'
-import ChoiceButtons from './ChoiceButtons.vue'
-import FolderTree from './FolderTree.vue'
-import HomeInfo from './HomeInfo.vue'
-import HomeIntro from './HomeIntro.vue'
-import { vRise } from './motion'
+} from '@codebroil/shared';
+import { computed, onMounted, ref, watch } from 'vue';
+import { fetchScopes } from './api';
+import ChoiceButtons from './ChoiceButtons.vue';
+import FolderTree from './FolderTree.vue';
+import HomeInfo from './HomeInfo.vue';
+import HomeIntro from './HomeIntro.vue';
+import { vRise } from './motion';
 
 /** The choices before a run. `again`: below a result, without the introduction. */
-const props = defineProps<{ preselect?: PageState['preselect']; busy: boolean; again?: boolean }>()
-const emit = defineEmits<{ start: [choice: StartChoice] }>()
+const props = defineProps<{ preselect?: PageState['preselect']; busy: boolean; again?: boolean }>();
+const emit = defineEmits<{ start: [choice: StartChoice] }>();
 
-const focus = ref<Focus>()
-const mode = ref<Mode>()
-const audience = ref<Audience>()
+const focus = ref<Focus>();
+const mode = ref<Mode>();
+const audience = ref<Audience>();
 /** Folders and files, as their paths. */
-const picked = ref<string[]>([])
+const picked = ref<string[]>([]);
 /** The user pressed OK under the tree. */
-const placed = ref(false)
-const count = ref<number>(DEFAULT_COUNT)
-const options = ref<ScopeOptions>()
+const placed = ref(false);
+const count = ref<number>(DEFAULT_COUNT);
+const options = ref<ScopeOptions>();
 
 // The agent may preselect after the page has loaded; never override the user's own pick.
 // Applied once: the state is polled, and a later copy must not undo "Change".
-let scopeApplied = false
+let scopeApplied = false;
 watch(
   () => props.preselect,
   (pre) => {
-    focus.value ??= pre?.focus
-    mode.value ??= pre?.mode
-    audience.value ??= pre?.audience
+    focus.value ??= pre?.focus;
+    mode.value ??= pre?.mode;
+    audience.value ??= pre?.audience;
     if (!scopeApplied && pre?.scope) {
-      scopeApplied = true
+      scopeApplied = true;
       picked.value = pre.scope
         .split(',')
         .map((p) => p.trim())
-        .filter(Boolean)
-      placed.value = true
+        .filter(Boolean);
+      placed.value = true;
     }
   },
   { immediate: true },
-)
+);
 onMounted(async () => {
-  options.value = await fetchScopes().catch(() => undefined)
-})
+  options.value = await fetchScopes().catch(() => undefined);
+});
 
-const ready = computed(() => focus.value && mode.value && audience.value && placed.value)
+const ready = computed(() => focus.value && mode.value && audience.value && placed.value);
 
 function start() {
-  if (!focus.value || !mode.value || !audience.value || !ready.value) return
+  if (!focus.value || !mode.value || !audience.value || !ready.value) return;
   emit('start', {
     focus: focus.value,
     mode: mode.value,
     audience: audience.value,
     count: count.value,
     scope: picked.value.join(', '),
-  })
+  });
 }
 </script>
 

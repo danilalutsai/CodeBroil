@@ -7,16 +7,16 @@ import {
   type RunRecord,
   scoreOf,
   stateFromEvents,
-} from '@codebroil/shared'
-import { computed, onMounted, provide, ref, shallowRef } from 'vue'
-import { type HistoryStore, LIVE_HISTORY } from './api'
-import ExitButton from './ExitButton.vue'
-import { vRise } from './motion'
-import QuizView from './QuizView.vue'
-import RecordView from './RecordView.vue'
-import ResultView from './ResultView.vue'
-import { canRetake, useRetake } from './retake'
-import { READ_FILE, type Source } from './source'
+} from '@codebroil/shared';
+import { computed, onMounted, provide, ref, shallowRef } from 'vue';
+import { type HistoryStore, LIVE_HISTORY } from './api';
+import ExitButton from './ExitButton.vue';
+import { vRise } from './motion';
+import QuizView from './QuizView.vue';
+import RecordView from './RecordView.vue';
+import ResultView from './ResultView.vue';
+import { canRetake, useRetake } from './retake';
+import { READ_FILE, type Source } from './source';
 
 /**
  * Past runs: read a lesson again, or retake a quiz. `closable`: inside the main page.
@@ -24,74 +24,74 @@ import { READ_FILE, type Source } from './source'
  */
 const props = withDefaults(defineProps<{ closable?: boolean; store?: HistoryStore }>(), {
   store: () => LIVE_HISTORY,
-})
-defineEmits<{ close: [] }>()
+});
+defineEmits<{ close: [] }>();
 
-const records = ref<RecordSummary[]>()
-const selected = shallowRef<RunRecord>()
-const selectedRef = ref('')
+const records = ref<RecordSummary[]>();
+const selected = shallowRef<RunRecord>();
+const selectedRef = ref('');
 
 // Whole files, read now, for runs of the Project the agent works in; the excerpt for the rest.
-const files = new Map<string, Promise<string[] | undefined>>()
+const files = new Map<string, Promise<string[] | undefined>>();
 provide(READ_FILE, (path) => {
-  const key = `${selectedRef.value}\n${path}`
-  const known = files.get(key) ?? props.store.file(path, selectedRef.value).catch(() => undefined)
-  files.set(key, known)
-  return known
-})
-const error = ref('')
+  const key = `${selectedRef.value}\n${path}`;
+  const known = files.get(key) ?? props.store.file(path, selectedRef.value).catch(() => undefined);
+  files.set(key, known);
+  return known;
+});
+const error = ref('');
 
 const STATUS = {
   completed: 'Completed',
   ended_early: 'Ended early',
   abandoned: 'Abandoned',
   in_progress: 'In progress',
-} as const
+} as const;
 
 /** Newest Project first, newest record first inside it. */
 const byProject = computed(() => {
-  const groups = new Map<string, RecordSummary[]>()
-  for (const r of records.value ?? []) groups.set(r.project, [...(groups.get(r.project) ?? []), r])
-  return [...groups.entries()]
-})
+  const groups = new Map<string, RecordSummary[]>();
+  for (const r of records.value ?? []) groups.set(r.project, [...(groups.get(r.project) ?? []), r]);
+  return [...groups.entries()];
+});
 
 const when = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+  new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 async function open(ref: string) {
   try {
-    selected.value = await props.store.record(ref)
-    selectedRef.value = ref
-    window.scrollTo(0, 0)
+    selected.value = await props.store.record(ref);
+    selectedRef.value = ref;
+    window.scrollTo(0, 0);
   } catch (e) {
-    error.value = (e as Error).message
+    error.value = (e as Error).message;
   }
 }
 
 // A retake runs in the page alone; its result shows after the last explanation, as in a quiz.
-const retake = shallowRef<Source>()
-const showResult = ref(false)
-const before = computed(() => selected.value && scoreOf(stateFromEvents(selected.value.events)))
+const retake = shallowRef<Source>();
+const showResult = ref(false);
+const before = computed(() => selected.value && scoreOf(stateFromEvents(selected.value.events)));
 function startRetake() {
-  if (!selected.value) return
-  showResult.value = false
+  if (!selected.value) return;
+  showResult.value = false;
   retake.value = useRetake(selected.value, () => {
-    retake.value = undefined
-  })
-  window.scrollTo(0, 0)
+    retake.value = undefined;
+  });
+  window.scrollTo(0, 0);
 }
 const over = computed(() => {
-  const s = retake.value?.state.value
-  return s?.status === 'ended' && (showResult.value || s.ended === 'ended_early')
-})
+  const s = retake.value?.state.value;
+  return s?.status === 'ended' && (showResult.value || s.ended === 'ended_early');
+});
 
 onMounted(async () => {
   try {
-    records.value = await props.store.list()
+    records.value = await props.store.list();
   } catch (e) {
-    error.value = (e as Error).message
+    error.value = (e as Error).message;
   }
-})
+});
 </script>
 
 <template>

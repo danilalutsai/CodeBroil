@@ -1,9 +1,9 @@
 <script setup lang="ts" generic="T extends string">
-import { vLift, vRise, vTilt } from './motion'
+import { vLift, vRise, vTilt } from './motion';
 
 /** Two big buttons, such as Architecture or Syntax, and Interview or Learn. */
-defineProps<{ choices: { value: T; label: string; hint: string }[]; name: string }>()
-const model = defineModel<T>()
+defineProps<{ choices: { value: T; label: string; hint: string }[]; name: string }>();
+const model = defineModel<T>();
 </script>
 
 <template>

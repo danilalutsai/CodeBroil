@@ -1,47 +1,47 @@
 <script setup lang="ts">
-import { formatPoints, HINT_COST, KINDS } from '@codebroil/shared'
-import { computed, nextTick, ref, watch } from 'vue'
-import CodeView from './CodeView.vue'
-import { vRise } from './motion'
-import QuestionCard from './QuestionCard.vue'
-import ScoreScale from './ScoreScale.vue'
-import type { Source } from './source'
-import WaitingNote from './WaitingNote.vue'
+import { formatPoints, HINT_COST, KINDS } from '@codebroil/shared';
+import { computed, nextTick, ref, watch } from 'vue';
+import CodeView from './CodeView.vue';
+import { vRise } from './motion';
+import QuestionCard from './QuestionCard.vue';
+import ScoreScale from './ScoreScale.vue';
+import type { Source } from './source';
+import WaitingNote from './WaitingNote.vue';
 
-const props = defineProps<{ source: Source }>()
-const emit = defineEmits<{ result: [] }>()
-const { state, busy } = props.source
+const props = defineProps<{ source: Source }>();
+const emit = defineEmits<{ result: [] }>();
+const { state, busy } = props.source;
 
-const choice = ref<number>()
+const choice = ref<number>();
 /** The Question just answered stays on screen until the user moves on. */
-const reviewing = ref<string>()
+const reviewing = ref<string>();
 
 const question = computed(() =>
   state.value.questions.find((q) => (reviewing.value ? q.id === reviewing.value : !q.answer)),
-)
+);
 const number = computed(() =>
   question.value ? state.value.questions.indexOf(question.value) + 1 : 0,
-)
-const last = computed(() => state.value.status === 'ended')
+);
+const last = computed(() => state.value.status === 'ended');
 
 watch(
   () => question.value?.id,
   () => {
-    choice.value = undefined
+    choice.value = undefined;
   },
-)
+);
 
 async function answer(picked?: number) {
-  const q = question.value
-  if (!q) return
-  reviewing.value = q.id
+  const q = question.value;
+  if (!q) return;
+  reviewing.value = q.id;
   await props.source.answer({
     questionId: q.id,
     ...(picked !== undefined && { choice: picked }),
-  })
+  });
 }
 
-const root = ref<HTMLElement>()
+const root = ref<HTMLElement>();
 
 /**
  * The next screen takes this one's place. The view stays where it is, unless the top of the
@@ -49,13 +49,13 @@ const root = ref<HTMLElement>()
  * since on the website the run sits below the intro.
  */
 async function forward() {
-  const run = root.value?.parentElement
-  reviewing.value = undefined
-  if (last.value) emit('result')
-  if (!run || (root.value?.getBoundingClientRect().top ?? 0) >= 0) return
-  const top = run.getBoundingClientRect().top + window.scrollY
-  await nextTick()
-  window.scrollTo({ top, behavior: 'smooth' })
+  const run = root.value?.parentElement;
+  reviewing.value = undefined;
+  if (last.value) emit('result');
+  if (!run || (root.value?.getBoundingClientRect().top ?? 0) >= 0) return;
+  const top = run.getBoundingClientRect().top + window.scrollY;
+  await nextTick();
+  window.scrollTo({ top, behavior: 'smooth' });
 }
 </script>
 
