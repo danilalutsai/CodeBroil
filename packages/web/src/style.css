@@ -473,6 +473,20 @@ input:not([type="radio"], [type="checkbox"]) {
   background: var(--brand);
   color: var(--brand-fg);
 }
+/* After the steps to get going: always lit, always joined, no scrolling needed. */
+.guide.after > li::before {
+  background: var(--brand);
+  color: var(--brand-fg);
+}
+.guide.after > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: calc(0.9rem - 1px);
+  top: 1.7rem;
+  bottom: -0.1rem;
+  width: 2px;
+  background: var(--brand);
+}
 .guide .pills {
   margin-top: 0.8rem;
 }
