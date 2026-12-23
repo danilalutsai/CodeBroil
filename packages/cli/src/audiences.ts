@@ -1,4 +1,4 @@
-import { AUDIENCES, type Audience, type Focus, type Run } from '@codebroil/shared'
+import { AUDIENCES, type Audience, type Focus, type Run } from '@codebroil/shared';
 
 /** Upper limits, the same for every Audience: the level changes the words and the depth. */
 export const LIMITS = {
@@ -10,10 +10,10 @@ export const LIMITS = {
   stepExplanation: 110,
   stepSection: 90,
   keyTermMeaning: 20,
-} as const
+} as const;
 
 /** Lines one citation may mark: a whole function for Architecture, a few lines for Syntax. */
-export const citedLinesMax = (focus: Focus | undefined) => (focus === 'syntax' ? 40 : 120)
+export const citedLinesMax = (focus: Focus | undefined) => (focus === 'syntax' ? 40 : 120);
 
 const VOICE: Record<Audience, { words: string; about: string; depth: string }> = {
   non_developer: {
@@ -44,17 +44,17 @@ const VOICE: Record<Audience, { words: string; about: string; depth: string }> =
     about: 'the problem solved, the key choices, the hard part and the result',
     depth: 'The role of each file in the product and why it was worth building.',
   },
-}
+};
 
-const LISTED_FILES = 300
+const LISTED_FILES = 300;
 
 /** What the agent must follow, sent once with the started event. */
 export function rulesFor(run: Run, files: { file: string; lines: number }[]): string {
-  const { audience, mode, count, basedOn } = run
-  const focus = run.focus ?? 'architecture'
-  const { words, about, depth } = VOICE[audience]
-  const several = files.length > 1
-  const architecture = focus === 'architecture'
+  const { audience, mode, count, basedOn } = run;
+  const focus = run.focus ?? 'architecture';
+  const { words, about, depth } = VOICE[audience];
+  const several = files.length > 1;
+  const architecture = focus === 'architecture';
   const shared = [
     architecture
       ? 'Focus: Architecture. Afterwards the user can say what this part of their app is for, what each file is responsible for, what it is built on, and how the files work together. Not single lines: whole files and the links between them.'
@@ -69,7 +69,7 @@ export function rulesFor(run: Run, files: { file: string; lines: number }[]): st
       ? `Citing: the page shows each cited file whole and marks the cited lines, so the user reads what matters and scrolls for the rest. Always give startLine and endLine: the part your question or explanation is about (exports, the main function, the wiring), up to ${citedLinesMax(focus)} lines. Use alsoSee for the other files involved, also with the lines that matter. Only when the part cannot be understood without it, alsoSee may show a related file from outside the part, such as the one that calls it.`
       : `Citing: always give startLine and endLine around the few lines you ask about or explain, up to ${citedLinesMax(focus)}. The page marks them inside the whole file. Use alsoSee only when another file is needed to understand them.`,
     'English. Straight to the point: no intro, no filler.',
-  ]
+  ];
   const mix = basedOn
     ? []
     : [
@@ -87,7 +87,7 @@ export function rulesFor(run: Run, files: { file: string; lines: number }[]): st
           .join(
             ', ',
           )}${files.length > LISTED_FILES ? `, and ${files.length - LISTED_FILES} more` : ''}`,
-      ]
+      ];
   const own =
     mode === 'interview'
       ? [
@@ -117,6 +117,6 @@ export function rulesFor(run: Run, files: { file: string; lines: number }[]): st
               ]),
           `Never over ${LIMITS.stepExplanation} words in an explanation or ${LIMITS.stepSection} in a section. Short sentences. In sections, a line starting with "- " is a list item.`,
           `At most 2 key terms per step, each meaning ${LIMITS.keyTermMeaning} words. Skip key terms this Audience knows.`,
-        ]
-  return [...shared, ...mix, ...own].filter(Boolean).join('\n')
+        ];
+  return [...shared, ...mix, ...own].filter(Boolean).join('\n');
 }

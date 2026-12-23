@@ -1,4 +1,4 @@
-import { defineConfig } from 'tsup'
+import { defineConfig } from 'tsup';
 
 export default defineConfig({
   entry: ['src/main.ts'],
@@ -9,4 +9,4 @@ export default defineConfig({
   // Bundle the workspace-only shared package; keep real npm deps external.
   noExternal: ['@codebroil/shared'],
   banner: { js: '#!/usr/bin/env node' },
-})
+});

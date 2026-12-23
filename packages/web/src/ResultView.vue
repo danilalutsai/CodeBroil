@@ -9,27 +9,27 @@ import {
   type PageState,
   pointsOf,
   scoreOf,
-} from '@codebroil/shared'
-import { computed, onMounted, ref } from 'vue'
-import CodeView from './CodeView.vue'
-import { celebrate, useCounter } from './motion'
-import NextRun from './NextRun.vue'
-import QuestionCard from './QuestionCard.vue'
-import ScoreScale from './ScoreScale.vue'
-import type { Source } from './source'
+} from '@codebroil/shared';
+import { computed, onMounted, ref } from 'vue';
+import CodeView from './CodeView.vue';
+import { celebrate, useCounter } from './motion';
+import NextRun from './NextRun.vue';
+import QuestionCard from './QuestionCard.vue';
+import ScoreScale from './ScoreScale.vue';
+import type { Source } from './source';
 
 /** `before`: a retake, with the points of the first time. */
 const props = defineProps<{
-  state: PageState
-  source?: Source
-  recordId?: string
-  before?: number
-}>()
-const score = computed(() => scoreOf(props.state))
-const points = useCounter(() => score.value.points, 0)
-const head = ref<HTMLElement>()
-onMounted(() => head.value && celebrate(head.value, score.value.ratio >= 0.7))
-const answered = computed(() => props.state.questions.filter((q) => q.answer))
+  state: PageState;
+  source?: Source;
+  recordId?: string;
+  before?: number;
+}>();
+const score = computed(() => scoreOf(props.state));
+const points = useCounter(() => score.value.points, 0);
+const head = ref<HTMLElement>();
+onMounted(() => head.value && celebrate(head.value, score.value.ratio >= 0.7));
+const answered = computed(() => props.state.questions.filter((q) => q.answer));
 </script>
 
 <template>

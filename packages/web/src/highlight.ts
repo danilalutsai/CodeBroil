@@ -1,10 +1,10 @@
-import type { HighlighterCore } from 'shiki/core'
+import type { HighlighterCore } from 'shiki/core';
 
 /** One coloured piece of a line; colours for both looks are CSS variables. */
 export interface Token {
-  content: string
-  light?: string
-  dark?: string
+  content: string;
+  light?: string;
+  dark?: string;
 }
 
 // File extension → Shiki language. Loaded lazily, only what is needed.
@@ -34,8 +34,8 @@ const LANGS = {
   sql: () => import('shiki/langs/sql.mjs'),
   yaml: () => import('shiki/langs/yaml.mjs'),
   toml: () => import('shiki/langs/toml.mjs'),
-} as const
-type Ext = keyof typeof LANGS
+} as const;
+type Ext = keyof typeof LANGS;
 const ALIASES: Record<string, Ext> = {
   mts: 'ts',
   cts: 'ts',
@@ -49,30 +49,30 @@ const ALIASES: Record<string, Ext> = {
   h: 'c',
   hpp: 'cpp',
   cc: 'cpp',
-}
+};
 
-let highlighter: Promise<HighlighterCore> | undefined
-const loaded = new Set<Ext>()
+let highlighter: Promise<HighlighterCore> | undefined;
+const loaded = new Set<Ext>();
 
 function getHighlighter(): Promise<HighlighterCore> {
   highlighter ??= (async () => {
     const [{ createHighlighterCore }, { createJavaScriptRegexEngine }] = await Promise.all([
       import('shiki/core'),
       import('shiki/engine/javascript'),
-    ])
+    ]);
     return createHighlighterCore({
       themes: [import('shiki/themes/github-light.mjs'), import('shiki/themes/github-dark.mjs')],
       langs: [],
       engine: createJavaScriptRegexEngine(),
-    })
-  })()
-  return highlighter
+    });
+  })();
+  return highlighter;
 }
 
 function extOf(file: string): Ext | undefined {
-  const ext = file.split('.').pop()?.toLowerCase() ?? ''
-  if (ext in LANGS) return ext as Ext
-  return ALIASES[ext]
+  const ext = file.split('.').pop()?.toLowerCase() ?? '';
+  if (ext in LANGS) return ext as Ext;
+  return ALIASES[ext];
 }
 
 /**
@@ -84,32 +84,32 @@ export async function highlightLines(
   lines: string[],
   lead: string[] = [],
 ): Promise<Token[][] | undefined> {
-  const ext = extOf(file)
-  if (!ext) return undefined
-  const hl = await getHighlighter()
+  const ext = extOf(file);
+  if (!ext) return undefined;
+  const hl = await getHighlighter();
   if (!loaded.has(ext)) {
-    await hl.loadLanguage(LANGS[ext]())
-    loaded.add(ext)
+    await hl.loadLanguage(LANGS[ext]());
+    loaded.add(ext);
   }
-  const lang = LANGS_ID[ext]
+  const lang = LANGS_ID[ext];
   // Vue loads TypeScript and CSS itself, but SCSS only when asked.
-  const code = [...lead, ...lines].join('\n')
+  const code = [...lead, ...lines].join('\n');
   if (ext === 'vue' && !loaded.has('scss') && /<style[^>]*lang="scss"/.test(code)) {
-    await hl.loadLanguage(LANGS.scss())
-    loaded.add('scss')
+    await hl.loadLanguage(LANGS.scss());
+    loaded.add('scss');
   }
   const { tokens } = hl.codeToTokens(code, {
     lang,
     themes: { light: 'github-light', dark: 'github-dark' },
     defaultColor: false,
-  })
+  });
   return tokens.slice(lead.length).map((line) =>
     line.map((t) => ({
       content: t.content,
       light: t.htmlStyle?.['--shiki-light'],
       dark: t.htmlStyle?.['--shiki-dark'],
     })),
-  )
+  );
 }
 
 const LANGS_ID: Record<Ext, string> = {
@@ -138,4 +138,4 @@ const LANGS_ID: Record<Ext, string> = {
   sql: 'sql',
   yaml: 'yaml',
   toml: 'toml',
-}
+};

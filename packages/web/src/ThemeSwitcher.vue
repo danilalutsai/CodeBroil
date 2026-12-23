@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { type ThemePref, themePref } from './theme'
+import { type ThemePref, themePref } from './theme';
 
 const OPTIONS: { value: ThemePref; label: string }[] = [
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
   { value: 'system', label: 'System' },
-]
+];
 </script>
 
 <template>

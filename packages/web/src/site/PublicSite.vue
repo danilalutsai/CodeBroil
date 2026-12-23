@@ -1,35 +1,35 @@
 <script setup lang="ts">
-import { choicesOf, FOCUSES, type Focus, MODES, type Mode } from '@codebroil/shared'
-import { nextTick, ref, watch } from 'vue'
-import ChoiceButtons from '../ChoiceButtons.vue'
-import HistoryView from '../HistoryView.vue'
-import HomeInfo from '../HomeInfo.vue'
-import HomeIntro from '../HomeIntro.vue'
-import TopBar from '../TopBar.vue'
-import DemoPlayer from './DemoPlayer.vue'
-import { demoHistory } from './demo'
+import { choicesOf, FOCUSES, type Focus, MODES, type Mode } from '@codebroil/shared';
+import { nextTick, ref, watch } from 'vue';
+import ChoiceButtons from '../ChoiceButtons.vue';
+import HistoryView from '../HistoryView.vue';
+import HomeInfo from '../HomeInfo.vue';
+import HomeIntro from '../HomeIntro.vue';
+import TopBar from '../TopBar.vue';
+import DemoPlayer from './DemoPlayer.vue';
+import { demoHistory } from './demo';
 
-const focus = ref<Focus>()
-const mode = ref<Mode>()
-const demo = ref<HTMLElement>()
-const history = ref(false)
-const samples = demoHistory()
+const focus = ref<Focus>();
+const mode = ref<Mode>();
+const demo = ref<HTMLElement>();
+const history = ref(false);
+const samples = demoHistory();
 /** The name at the top: the website's main page, from the History or a demo. */
 function home() {
-  history.value = false
-  focus.value = undefined
-  mode.value = undefined
-  window.scrollTo({ top: 0, behavior: 'smooth' })
+  history.value = false;
+  focus.value = undefined;
+  mode.value = undefined;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 function openHistory() {
-  history.value = true
-  window.scrollTo(0, 0)
+  history.value = true;
+  window.scrollTo(0, 0);
 }
 watch(mode, async () => {
-  await nextTick()
-  if (demo.value) demo.value.scrollIntoView({ behavior: 'smooth' })
-  else window.scrollTo({ top: 0, behavior: 'smooth' })
-})
+  await nextTick();
+  if (demo.value) demo.value.scrollIntoView({ behavior: 'smooth' });
+  else window.scrollTo({ top: 0, behavior: 'smooth' });
+});
 </script>
 
 <template>

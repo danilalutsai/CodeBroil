@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import AppName from './AppName.vue'
-import { heroIn } from './motion'
+import { onMounted, ref } from 'vue';
+import AppName from './AppName.vue';
+import { heroIn } from './motion';
 
-const root = ref<HTMLElement>()
-onMounted(() => root.value && heroIn(root.value))
+const root = ref<HTMLElement>();
+onMounted(() => root.value && heroIn(root.value));
 /** Already the main screen: the name takes you back to its top. */
-const top = () => window.scrollTo({ top: 0, behavior: 'smooth' })
+const top = () => window.scrollTo({ top: 0, behavior: 'smooth' });
 </script>
 
 <template>

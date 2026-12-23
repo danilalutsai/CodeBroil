@@ -1,77 +1,77 @@
 <script setup lang="ts">
-import { computed, reactive } from 'vue'
+import { computed, reactive } from 'vue';
 
 /**
  * The Project's folders and code files. A name opens or closes a folder; a checkbox picks it.
  * Several can be picked. OK with nothing picked means the whole Project, when that is allowed.
  */
-const props = defineProps<{ files: string[]; wholeAllowed: boolean }>()
-const picked = defineModel<string[]>({ required: true })
-const emit = defineEmits<{ ok: [] }>()
+const props = defineProps<{ files: string[]; wholeAllowed: boolean }>();
+const picked = defineModel<string[]>({ required: true });
+const emit = defineEmits<{ ok: [] }>();
 
 interface Node {
-  name: string
-  path: string
-  children?: Node[]
+  name: string;
+  path: string;
+  children?: Node[];
 }
 
 const tree = computed(() => {
-  const root: Node = { name: '', path: '', children: [] }
+  const root: Node = { name: '', path: '', children: [] };
   for (const file of props.files) {
-    let at = root
-    const parts = file.split('/')
+    let at = root;
+    const parts = file.split('/');
     parts.forEach((name, i) => {
-      const path = parts.slice(0, i + 1).join('/')
-      const folder = i < parts.length - 1
-      let next = at.children?.find((c) => c.name === name)
+      const path = parts.slice(0, i + 1).join('/');
+      const folder = i < parts.length - 1;
+      let next = at.children?.find((c) => c.name === name);
       if (!next) {
-        next = { name, path, ...(folder && { children: [] }) }
-        at.children?.push(next)
+        next = { name, path, ...(folder && { children: [] }) };
+        at.children?.push(next);
       }
-      at = next
-    })
+      at = next;
+    });
   }
   const sort = (n: Node) => {
     n.children?.sort(
       (a, b) => Number(!a.children) - Number(!b.children) || a.name.localeCompare(b.name),
-    )
-    n.children?.forEach(sort)
-  }
-  sort(root)
-  return root.children ?? []
-})
+    );
+    n.children?.forEach(sort);
+  };
+  sort(root);
+  return root.children ?? [];
+});
 
-const open = reactive(new Set<string>())
+const open = reactive(new Set<string>());
 
 /** Only what is visible, as a flat list: a big Project stays fast. */
 const rows = computed(() => {
-  const out: { node: Node; depth: number }[] = []
+  const out: { node: Node; depth: number }[] = [];
   const add = (nodes: Node[], depth: number) => {
     for (const node of nodes) {
-      out.push({ node, depth })
-      if (node.children && open.has(node.path)) add(node.children, depth + 1)
+      out.push({ node, depth });
+      if (node.children && open.has(node.path)) add(node.children, depth + 1);
     }
-  }
-  add(tree.value, 0)
-  return out
-})
+  };
+  add(tree.value, 0);
+  return out;
+});
 
-const inside = (path: string, folder: string) => path.startsWith(`${folder}/`)
+const inside = (path: string, folder: string) => path.startsWith(`${folder}/`);
 /** Picked through a folder above it. */
-const covered = (path: string) => picked.value.some((p) => inside(path, p))
+const covered = (path: string) => picked.value.some((p) => inside(path, p));
 
 function toggleOpen(path: string) {
-  if (open.has(path)) open.delete(path)
-  else open.add(path)
+  if (open.has(path)) open.delete(path);
+  else open.add(path);
 }
 
 function togglePick(path: string) {
   picked.value = picked.value.includes(path)
     ? picked.value.filter((p) => p !== path)
-    : [...picked.value.filter((p) => !inside(p, path)), path]
+    : [...picked.value.filter((p) => !inside(p, path)), path];
 }
 
-const canOk = computed(() => picked.value.length > 0 || props.wholeAllowed)
+const canOk = computed(() => picked.value.length > 0 || props.wholeAllowed);
 </script>
 
 <template>

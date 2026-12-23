@@ -11,18 +11,18 @@ import {
   type RunRecord,
   SCHEMA_VERSION,
   summaryOf,
-} from '@codebroil/shared'
-import { ref } from 'vue'
-import codebroil from '../../../cli/src/codebroil.ts?raw'
-import excerpt from '../../../cli/src/excerpt.ts?raw'
-import pageServer from '../../../cli/src/page-server.ts?raw'
-import session from '../../../cli/src/session.ts?raw'
-import store from '../../../cli/src/store.ts?raw'
-import type { HistoryStore } from '../api'
-import type { Source } from '../source'
+} from '@codebroil/shared';
+import { ref } from 'vue';
+import codebroil from '../../../cli/src/codebroil.ts?raw';
+import excerpt from '../../../cli/src/excerpt.ts?raw';
+import pageServer from '../../../cli/src/page-server.ts?raw';
+import session from '../../../cli/src/session.ts?raw';
+import store from '../../../cli/src/store.ts?raw';
+import type { HistoryStore } from '../api';
+import type { Source } from '../source';
 
 // The demo is about CodeBroil's own server, from its real source, so it cannot go stale.
-const DIR = 'packages/cli/src/'
+const DIR = 'packages/cli/src/';
 const FILES: Record<string, string[]> = Object.fromEntries(
   Object.entries({
     'codebroil.ts': codebroil,
@@ -31,22 +31,22 @@ const FILES: Record<string, string[]> = Object.fromEntries(
     'session.ts': session,
     'store.ts': store,
   }).map(([name, text]) => [DIR + name, text.trimEnd().split('\n')]),
-)
+);
 
 /** From the line that contains `from` to the next one that is exactly `to`. */
 function part(name: string, from: string, to: string): Excerpt {
-  const all = FILES[DIR + name] ?? []
-  const start = all.findIndex((l) => l.includes(from))
-  const end = all.indexOf(to, start)
-  if (start < 0 || end < 0) throw new Error(`Demo: "${from}" is no longer in ${name}`)
-  const first = Math.max(0, start - 3)
+  const all = FILES[DIR + name] ?? [];
+  const start = all.findIndex((l) => l.includes(from));
+  const end = all.indexOf(to, start);
+  if (start < 0 || end < 0) throw new Error(`Demo: "${from}" is no longer in ${name}`);
+  const first = Math.max(0, start - 3);
   return {
     file: DIR + name,
     firstLine: first + 1,
     lines: all.slice(first, end + 4),
     highlight: { startLine: start + 1, endLine: end + 1 },
     totalLines: all.length,
-  }
+  };
 }
 
 /** The parts of the server the demo marks, found by their first and last line. */
@@ -71,9 +71,9 @@ const at = {
   guarded: () => part('codebroil.ts', 'function guarded', '}'),
   write: () => part('store.ts', '  write(record', '  }'),
   wait: () => part('session.ts', '  async waitForEvent', '  }'),
-}
+};
 
-type Question = PageState['questions'][number]
+type Question = PageState['questions'][number];
 
 const architectureQuestions = (): Question[] => [
   {
@@ -166,7 +166,7 @@ const architectureQuestions = (): Question[] => [
     explanation:
       'Agent tools are registered on the McpServer in codebroil.ts. page-server.ts holds routes for the page, not for the agent. A tool may call a new Session method, but that alone gives the agent nothing.',
   },
-]
+];
 
 const syntaxQuestions = (): Question[] => [
   {
@@ -254,9 +254,9 @@ const syntaxQuestions = (): Question[] => [
     explanation:
       'Rename swaps the file in one move. The trap is the backup: the old version is gone once the rename succeeds.',
   },
-]
+];
 
-type Step = PageState['steps'][number]
+type Step = PageState['steps'][number];
 
 const allSteps = (): Step[] => [
   {
@@ -422,7 +422,7 @@ const allSteps = (): Step[] => [
       { term: 'Destructuring', meaning: 'taking values out of an array or object into names' },
     ],
   },
-]
+];
 
 /** The real screens on a small run about CodeBroil's own code, with no server and no agent. */
 export function useDemo(
@@ -430,12 +430,12 @@ export function useDemo(
   mode: Mode,
   on: { next: (mode: Mode) => void; exit: () => void },
 ): Source {
-  const state = ref<PageState>(HOME)
+  const state = ref<PageState>(HOME);
   const record = (event: NewRecordEvent) => {
-    state.value = applyEvent(state.value, { ...event, at: '' } as RecordEvent)
-  }
-  const questions = focus === 'architecture' ? architectureQuestions() : syntaxQuestions()
-  const steps = allSteps().filter((s) => (s.kind === 'detail') === (focus === 'syntax'))
+    state.value = applyEvent(state.value, { ...event, at: '' } as RecordEvent);
+  };
+  const questions = focus === 'architecture' ? architectureQuestions() : syntaxQuestions();
+  const steps = allSteps().filter((s) => (s.kind === 'detail') === (focus === 'syntax'));
   record({
     type: 'started',
     focus,
@@ -443,11 +443,11 @@ export function useDemo(
     audience: 'mid_level_dev',
     count: mode === 'learn' ? steps.length : questions.length,
     scope: { label: 'packages/cli', paths: ['packages/cli'] },
-  })
+  });
   if (mode === 'learn') {
-    record({ type: 'steps', steps })
-    record({ type: 'ended', reason: 'completed' })
-  } else record({ type: 'questions', questions })
+    record({ type: 'steps', steps });
+    record({ type: 'ended', reason: 'completed' });
+  } else record({ type: 'questions', questions });
 
   return {
     state,
@@ -455,24 +455,24 @@ export function useDemo(
     error: ref(''),
     file: async (path) => FILES[path],
     async answer({ questionId, choice }) {
-      record({ type: 'answered', questionId, ...(choice !== undefined && { choice }) })
+      record({ type: 'answered', questionId, ...(choice !== undefined && { choice }) });
       if (state.value.questions.every((q) => q.answer))
-        record({ type: 'ended', reason: 'completed' })
+        record({ type: 'ended', reason: 'completed' });
     },
     hint: async (questionId) => record({ type: 'hinted', questionId }),
     end: async () => record({ type: 'ended', reason: 'ended_early' }),
     exit: async () => on.exit(),
     next: async (to) => on.next(to),
-  }
+  };
 }
 
 /** Samples for the website's History: what a few runs look like, made from the demo's own content. */
 export function demoHistory(): HistoryStore {
-  const project = 'github.com/you/your-app'
-  const scope = { label: 'packages/cli', paths: ['packages/cli'] }
+  const project = 'github.com/you/your-app';
+  const scope = { label: 'packages/cli', paths: ['packages/cli'] };
   const hoursAgo = (h: number, plusSeconds = 0) =>
-    new Date(Date.now() - h * 3_600_000 + plusSeconds * 1000).toISOString()
-  type Answer = 'right' | 'wrong' | 'skip' | 'hint-right' | 'hint-wrong'
+    new Date(Date.now() - h * 3_600_000 + plusSeconds * 1000).toISOString();
+  type Answer = 'right' | 'wrong' | 'skip' | 'hint-right' | 'hint-wrong';
 
   function interview(
     id: string,
@@ -481,7 +481,7 @@ export function demoHistory(): HistoryStore {
     audience: Audience,
     answers: Answer[],
   ): RunRecord {
-    const questions = focus === 'architecture' ? architectureQuestions() : syntaxQuestions()
+    const questions = focus === 'architecture' ? architectureQuestions() : syntaxQuestions();
     const events: RecordEvent[] = [
       {
         at: hoursAgo(h),
@@ -493,32 +493,36 @@ export function demoHistory(): HistoryStore {
         scope,
       },
       { at: hoursAgo(h, 40), type: 'questions', questions },
-    ]
+    ];
     answers.forEach((a, i) => {
-      const q = questions[i]
-      if (!q || q.correct === undefined) return
+      const q = questions[i];
+      if (!q || q.correct === undefined) return;
       if (a.startsWith('hint'))
-        events.push({ at: hoursAgo(h, 60 + i * 30), type: 'hinted', questionId: q.id })
+        events.push({ at: hoursAgo(h, 60 + i * 30), type: 'hinted', questionId: q.id });
       const choice =
         a === 'skip'
           ? undefined
           : a.endsWith('right')
             ? q.correct
-            : (q.correct + 1) % q.options.length
+            : (q.correct + 1) % q.options.length;
       events.push({
         at: hoursAgo(h, 70 + i * 30),
         type: 'answered',
         questionId: q.id,
         ...(choice !== undefined && { choice }),
-      })
-    })
-    const done = answers.length === questions.length
-    events.push({ at: hoursAgo(h, 300), type: 'ended', reason: done ? 'completed' : 'ended_early' })
-    return record(id, h, events, done ? 'completed' : 'ended_early')
+      });
+    });
+    const done = answers.length === questions.length;
+    events.push({
+      at: hoursAgo(h, 300),
+      type: 'ended',
+      reason: done ? 'completed' : 'ended_early',
+    });
+    return record(id, h, events, done ? 'completed' : 'ended_early');
   }
 
   function learn(id: string, h: number, focus: Focus, audience: Audience): RunRecord {
-    const steps = allSteps().filter((s) => (s.kind === 'detail') === (focus === 'syntax'))
+    const steps = allSteps().filter((s) => (s.kind === 'detail') === (focus === 'syntax'));
     return record(
       id,
       h,
@@ -536,7 +540,7 @@ export function demoHistory(): HistoryStore {
         { at: hoursAgo(h, 600), type: 'ended', reason: 'completed' },
       ],
       'completed',
-    )
+    );
   }
 
   function record(
@@ -554,7 +558,7 @@ export function demoHistory(): HistoryStore {
       dirty: false,
       createdAt: hoursAgo(h),
       events,
-    }
+    };
   }
 
   const records: Record<string, RunRecord> = Object.fromEntries(
@@ -570,16 +574,16 @@ export function demoHistory(): HistoryStore {
       interview('sample-3', 50, 'syntax', 'senior_dev', ['right', 'wrong', 'hint-right']),
       learn('sample-4', 120, 'syntax', 'mid_level_dev'),
     ].map((r) => [`samples/${r.id}.json`, r]),
-  )
+  );
 
   return {
     list: async () => Object.entries(records).flatMap(([ref, r]) => summaryOf(ref, r) ?? []),
     record: async (ref) => {
-      const found = records[ref]
-      if (!found) throw new Error('No such record')
-      return found
+      const found = records[ref];
+      if (!found) throw new Error('No such record');
+      return found;
     },
     file: async (path) => FILES[path],
     sample: true,
-  }
+  };
 }

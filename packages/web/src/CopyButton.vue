@@ -1,30 +1,30 @@
 <script setup lang="ts">
-import { onUnmounted, ref, watch } from 'vue'
+import { onUnmounted, ref, watch } from 'vue';
 
-const props = defineProps<{ text: string }>()
-const status = ref<'copied' | 'failed'>()
-let timer: ReturnType<typeof setTimeout> | undefined
+const props = defineProps<{ text: string }>();
+const status = ref<'copied' | 'failed'>();
+let timer: ReturnType<typeof setTimeout> | undefined;
 
 async function copy() {
-  clearTimeout(timer)
+  clearTimeout(timer);
   try {
-    await navigator.clipboard.writeText(props.text)
-    status.value = 'copied'
+    await navigator.clipboard.writeText(props.text);
+    status.value = 'copied';
   } catch {
-    status.value = 'failed' // no clipboard access: the text can still be selected
+    status.value = 'failed'; // no clipboard access: the text can still be selected
   }
   timer = setTimeout(() => {
-    status.value = undefined
-  }, 2000)
+    status.value = undefined;
+  }, 2000);
 }
 
 watch(
   () => props.text,
   () => {
-    status.value = undefined
+    status.value = undefined;
   },
-)
-onUnmounted(() => clearTimeout(timer))
+);
+onUnmounted(() => clearTimeout(timer));
 </script>
 
 <template>
