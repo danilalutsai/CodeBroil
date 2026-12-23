@@ -33,11 +33,11 @@ const FILES: Record<string, string[]> = Object.fromEntries(
   }).map(([name, text]) => [DIR + name, text.trimEnd().split('\n')]),
 );
 
-/** From the line that contains `from` to the next one that is exactly `to`. */
+/** From the line that contains `from` to the next one that is `to`, with or without a semicolon. */
 function part(name: string, from: string, to: string): Excerpt {
   const all = FILES[DIR + name] ?? [];
   const start = all.findIndex((l) => l.includes(from));
-  const end = all.indexOf(to, start);
+  const end = all.findIndex((l, i) => i >= start && l.replace(/;$/, '') === to);
   if (start < 0 || end < 0) throw new Error(`Demo: "${from}" is no longer in ${name}`);
   const first = Math.max(0, start - 3);
   return {
