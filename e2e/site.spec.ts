@@ -15,12 +15,12 @@ test('the website says what it is for and shows how to install', async ({ page, 
   await expect(page.getByText('claude mcp add codebroil -- npx -y codebroil')).toBeVisible();
   await expect(page.getByText('the app you built with AI')).toBeVisible();
   await expect(page.getByRole('link', { name: 'GitHub' })).toHaveAttribute('target', '_blank');
-  await page.getByRole('button', { name: 'Codex' }).click();
-  await expect(page.getByText('[mcp_servers.codebroil]')).toBeVisible();
+  await page.getByRole('button', { name: 'Antigravity' }).click();
+  await expect(page.getByText('~/.gemini/config/mcp_config.json')).toBeVisible();
   await page.getByRole('button', { name: 'Copy' }).click();
   await expect(page.getByText('Copied')).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-    '[mcp_servers.codebroil]\ncommand = "npx"\nargs = ["-y", "codebroil"]',
+    '{\n  "mcpServers": {\n    "codebroil": {\n      "command": "npx",\n      "args": ["-y", "codebroil"]\n    }\n  }\n}',
   );
 });
 

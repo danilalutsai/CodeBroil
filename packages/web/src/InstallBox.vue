@@ -7,11 +7,7 @@ const json = (key: string) =>
   `{\n  "${key}": {\n    "codebroil": {\n      "command": "npx",\n      "args": ["-y", "codebroil"]\n    }\n  }\n}`;
 const INSTALL = [
   { agent: 'Claude Code', file: 'Terminal', code: 'claude mcp add codebroil -- npx -y codebroil' },
-  {
-    agent: 'Codex',
-    file: '~/.codex/config.toml',
-    code: '[mcp_servers.codebroil]\ncommand = "npx"\nargs = ["-y", "codebroil"]',
-  },
+  { agent: 'Antigravity', file: '~/.gemini/config/mcp_config.json', code: json('mcpServers') },
   { agent: 'Cursor', file: '.cursor/mcp.json', code: json('mcpServers') },
   { agent: 'VS Code', file: '.vscode/mcp.json', code: json('servers') },
 ];

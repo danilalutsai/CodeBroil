@@ -20,7 +20,7 @@ Then how:
 
 The page shows whole files and marks the lines that matter, so you read those first.
 
-Works with Claude Code, Codex, Cursor and VS Code Copilot. No account, no API key: your own agent is the AI.
+Works with Claude Code, Antigravity, Cursor and VS Code Copilot. No account, no API key: your own agent is the AI.
 
 ## Install
 
@@ -32,12 +32,10 @@ Needs Node 22 or newer. Add CodeBroil to your agent, then run the agent in the r
 claude mcp add codebroil -- npx -y codebroil
 ```
 
-**Codex** (`~/.codex/config.toml`)
+**Antigravity** (`~/.gemini/config/mcp_config.json`)
 
-```toml
-[mcp_servers.codebroil]
-command = "npx"
-args = ["-y", "codebroil"]
+```json
+{ "mcpServers": { "codebroil": { "command": "npx", "args": ["-y", "codebroil"] } } }
 ```
 
 **Cursor** (`.cursor/mcp.json` in the repo, or `~/.cursor/mcp.json`)
